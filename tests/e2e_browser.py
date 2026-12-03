@@ -1,0 +1,292 @@
+import http.server
+import json
+import os
+import socketserver
+import tempfile
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT_DIR), **kwargs)
+
+    def log_message(self, format, *args):
+        pass
+
+
+def start_server():
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+    port = httpd.server_address[1]
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    return httpd, port
+
+
+def norm(txt):
+    return txt.replace("\xa0", " ").strip()
+
+
+def run_e2e():
+    httpd, port = start_server()
+    base_url = f"http://127.0.0.1:{port}/index.html"
+    console_errors = []
+    page_errors = []
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True, channel="chrome")
+            context = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                accept_downloads=True,
+                locale="pt-BR",
+            )
+            page = context.new_page()
+            page.on(
+                "console",
+                lambda msg: console_errors.append(msg.text)
+                if msg.type == "error"
+                else None,
+            )
+            page.on("pageerror", lambda exc: page_errors.append(str(exc)))
+            page.on("dialog", lambda d: d.accept())
+
+            # 1. Carregamento inicial, modo local sem senha e layout mobile
+            page.goto(base_url, wait_until="networkidle")
+            assert page.locator("#tela-auth").is_visible(), "Tela auth deveria estar visível"
+            assert page.locator('input[type="password"]').count() == 0, "Não deve existir input password"
+            overflow_mobile = page.evaluate(
+                "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
+            )
+            assert not overflow_mobile, "Overflow horizontal detectado em viewport mobile 390px"
+
+            # Acessibilidade básica: labels e modais
+            sem_label = page.evaluate(
+                """() => {
+                    const els = [...document.querySelectorAll('input, select, textarea')];
+                    return els.filter(el => {
+                        if (el.type === 'hidden') return false;
+                        const id = el.id;
+                        const hasFor = id && document.querySelector(`label[for="${id}"]`);
+                        const hasAria = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby');
+                        return !hasFor && !hasAria;
+                    }).map(el => el.id || el.name);
+                }"""
+            )
+            assert len(sem_label) == 0, f"Inputs sem label/aria: {sem_label}"
+
+            modais_ok = page.evaluate(
+                """() => ['modal-concluir-corrida', 'modal-cancelar-corrida', 'modal-restaurar-backup']
+                    .every(id => {
+                        const el = document.getElementById(id);
+                        return el && el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true';
+                    })"""
+            )
+            assert modais_ok, "Modais sem role=dialog / aria-modal=true"
+
+            # 2. Cadastro de perfil local
+            page.fill("#RegistroNome", "Motorista Auditor")
+            page.fill("#RegistroEmail", "auditor@teste.com")
+            page.fill("#RegistroBio", "Macapá • Uber e 99")
+            page.click('#form-registro button[type="submit"]')
+            page.wait_for_selector("#app-logado:not(.hidden)")
+
+            # Layout desktop também sem overflow
+            page.set_viewport_size({"width": 1280, "height": 800})
+            overflow_desktop = page.evaluate(
+                "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
+            )
+            assert not overflow_desktop, "Overflow horizontal detectado em viewport desktop 1280px"
+            page.set_viewport_size({"width": 390, "height": 844})
+
+            # 3. Simulador: vazio, negativo, taxa por plataforma e campos opcionais
+            assert page.locator("#btn-aceitar-corrida").is_disabled()
+            assert page.locator("#btn-recusar-corrida").is_disabled()
+
+            page.fill("#sim-valor", "-10")
+            assert page.locator("#sim-erros").is_visible(), "Entrada negativa deveria exibir #sim-erros"
+            assert page.locator("#btn-aceitar-corrida").is_disabled()
+
+            # Troca para 99 e configura valor bruto com 20% + R$ 1,00 fixa
+            page.click('[data-plataforma="99"]')
+            page.click("text=Configurar taxa")
+            page.click("#btn-modo-bruto")
+            page.fill("#plat-taxa-percentual", "20")
+            page.fill("#plat-taxa-fixa", "1,00")
+
+            page.fill("#sim-valor", "50,00")
+            page.fill("#sim-km-embarque", "2")
+            page.fill("#sim-km-viagem", "8")
+            page.fill("#sim-tempo-embarque", "5")
+            page.fill("#sim-tempo-viagem", "25")
+            page.click("#sim-adicionais-label")
+            page.fill("#sim-km-adicional", "0")
+            page.fill("#sim-tempo-adicional", "0")
+
+            assert norm(page.locator("#rx-informado").inner_text()) == "R$ 50,00"
+            assert norm(page.locator("#rx-taxa").inner_text()) == "- R$ 11,00"
+            assert norm(page.locator("#rx-bruto").inner_text()) == "R$ 39,00"
+            assert not page.locator("#btn-aceitar-corrida").is_disabled()
+
+            # Troca para Uber (líquido): taxa deve zerar/ocultar
+            page.click('[data-plataforma="Uber"]')
+            assert norm(page.locator("#rx-bruto").inner_text()) == "R$ 50,00"
+            assert page.locator("#rx-taxa-linha").is_hidden()
+
+            # 4. Ciclo de vida: recusar, aceitar 2, concluir 1, cancelar 1 e recarregar
+            page.click("#btn-recusar-corrida")
+            page.click("#nav-historico")
+            assert page.locator("#dash-qtd-recusadas").inner_text().strip() == "1"
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 0,00"
+
+            # Aceita 2 corridas no simulador
+            for _ in range(2):
+                page.click("#nav-simulador")
+                page.fill("#sim-valor", "40")
+                page.fill("#sim-km-viagem", "10")
+                page.fill("#sim-tempo-viagem", "30")
+                page.click("#btn-aceitar-corrida")
+
+            page.click("#nav-historico")
+            assert page.locator("#dash-qtd-aceitas").inner_text().strip() == "2"
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 0,00"
+
+            # Conclui a 1ª corrida aceita com valor real diferente (R$ 35,00 bruto, R$ 2,00 taxa, 12 km, 30 min)
+            page.locator('button:has-text("Concluir Viagem")').first.click()
+            page.wait_for_selector("#modal-concluir-corrida.flex")
+            page.fill("#ConcluirValorRecebido", "35,00")
+            page.fill("#ConcluirTaxaDescontada", "2,00")
+            page.fill("#ConcluirDistancia", "12")
+            page.fill("#ConcluirTempo", "30")
+            page.fill("#ConcluirObservacoes", "Trânsito leve")
+            preview_txt = norm(page.locator("#concluir-preview").inner_text())
+            assert "Receita líquida:" in preview_txt and "R$ 33,00" in preview_txt, f"Prévia inesperada: {preview_txt}"
+            page.click('#form-concluir-corrida button[type="submit"]')
+
+            assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "1"
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
+            assert page.locator("#dash-taxas-linha").is_visible()
+            assert norm(page.locator("#dash-taxas-realizadas").inner_text()) == "- R$ 2,00"
+
+            # Cancela a 2ª corrida aceita com custo R$ 4,50
+            page.locator('button:has-text("Cancelar Corrida")').first.click()
+            page.wait_for_selector("#modal-cancelar-corrida.flex")
+            page.fill("#CancelarCusto", "4,50")
+            page.fill("#CancelarMotivo", "Passageiro não apareceu")
+            page.click('#form-cancelar-corrida button[type="submit"]')
+
+            assert page.locator("#dash-qtd-canceladas").inner_text().strip() == "1"
+            assert norm(page.locator("#dash-custos-cancelamento").inner_text()) == "R$ 4,50"
+            # 2 decisões aceitas (1 concluída + 1 cancelada) de 3 totais (1 recusada) = 67%
+            assert page.locator("#dash-taxa-aceitacao").inner_text().strip() == "67%"
+
+            # Recarrega e valida persistência
+            page.reload(wait_until="networkidle")
+            page.click("#nav-historico")
+            assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "1"
+            assert page.locator("#dash-qtd-canceladas").inner_text().strip() == "1"
+            assert page.locator("#dash-qtd-recusadas").inner_text().strip() == "1"
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
+
+            # 5. Exportação CSV
+            with tempfile.TemporaryDirectory() as tmpdir:
+                with page.expect_download() as dl_csv:
+                    page.click('button:has-text("Exportar CSV")')
+                csv_path = os.path.join(tmpdir, "relatorio.csv")
+                dl_csv.value.save_as(csv_path)
+                csv_text = Path(csv_path).read_text(encoding="utf-8")
+                assert csv_text.startswith("\ufeff")
+                assert "concluida" in csv_text and "cancelada" in csv_text and "recusada" in csv_text
+
+                # 6. Custos fixos: sincronização automática e modelos de rateio
+                page.click("#nav-custos")
+                custo_antes = page.locator("#header-custo-km").inner_text()
+                page.fill("#DespesaTitulo", "Rastreador")
+                page.fill("#DespesaValor", "100,00")
+                page.click('#form-despesa button[type="submit"]')
+                assert page.locator('#lista-despesas-fixas:has-text("Rastreador")').count() == 1
+                custo_depois = page.locator("#header-custo-km").inner_text()
+                assert custo_antes != custo_depois, "Header deveria atualizar automaticamente ao adicionar despesa"
+
+                # Exclui Rastreador e confirma retorno
+                page.locator('article:has-text("Rastreador") button[aria-label="Excluir despesa fixa"]').click()
+                assert page.locator('#lista-despesas-fixas:has-text("Rastreador")').count() == 0
+                assert page.locator("#header-custo-km").inner_text() == custo_antes
+
+                # Alterna rateio para Por Hora e confere cabeçalho + aba Veículo
+                page.click('[data-modelo-rateio="por_hora"]')
+                assert "/h" in page.locator("#header-custo-km").inner_text()
+                page.click("#nav-veiculo")
+                assert "Modelo por Hora" in page.locator("#config-custo-fixo-sincronizado").inner_text()
+                page.click("#nav-custos")
+                page.click('[data-modelo-rateio="diario"]')
+
+                # 7. Backup JSON + alteração + restauração
+                page.click("#nav-perfil")
+                with page.expect_download() as dl_bkp:
+                    page.click('button:has-text("Exportar JSON")')
+                bkp_path = os.path.join(tmpdir, "backup.json")
+                dl_bkp.value.save_as(bkp_path)
+                bkp_obj = json.loads(Path(bkp_path).read_text(encoding="utf-8"))
+                assert bkp_obj["versaoBackup"] == 2
+                assert "senha" not in json.dumps(bkp_obj)
+
+                page.click("#nav-veiculo")
+                page.fill("#ConfigModelo", "Modelo Temporário")
+                page.click('#form-veiculo button[type="submit"]')
+                assert page.locator("#header-modelo-veiculo").inner_text().strip() == "Modelo Temporário"
+
+                page.click("#nav-perfil")
+                page.set_input_files("#input-restaurar-backup", bkp_path)
+                page.wait_for_selector("#modal-restaurar-backup.flex")
+                assert "Chevrolet Onix 1.0" in page.locator("#backup-resumo-importacao").inner_text()
+                page.click('button:has-text("Restaurar Dados")')
+                assert page.locator("#header-modelo-veiculo").inner_text().strip() == "Chevrolet Onix 1.0"
+
+            # 8. Service Worker ativo e funcionamento OFFLINE real
+            sw_info = page.evaluate(
+                """async () => {
+                    const reg = await navigator.serviceWorker.ready;
+                    const keys = await caches.keys();
+                    return {
+                        scriptURL: reg.active ? reg.active.scriptURL : '',
+                        caches: keys
+                    };
+                }"""
+            )
+            assert sw_info["scriptURL"].endswith("sw.js"), f"SW inesperado: {sw_info}"
+            assert "compensa-rodar-cache-v2" in sw_info["caches"], f"Cache v2 ausente: {sw_info}"
+
+            # Simula offline real no contexto e recarrega a aplicação
+            context.set_offline(True)
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector("#app-logado:not(.hidden)")
+            assert page.locator("#badge-status-offline").is_visible(), "Badge Offline deveria aparecer"
+            assert page.locator("svg[data-lucide-rendered]").count() >= 5, "Ícones SVG locais devem renderizar offline"
+
+            nav_display = page.evaluate(
+                "getComputedStyle(document.querySelector('nav[aria-label=\"Navegação principal\"]')).display"
+            )
+            assert nav_display == "flex", f"Tailwind CSS offline falhou (display={nav_display})"
+
+            # Calcula uma corrida 100% offline
+            page.fill("#sim-valor", "35")
+            page.fill("#sim-km-viagem", "10")
+            page.fill("#sim-tempo-viagem", "25")
+            assert not page.locator("#btn-aceitar-corrida").is_disabled()
+            context.set_offline(False)
+
+            assert len(console_errors) == 0, f"Erros de console encontrados: {console_errors}"
+            assert len(page_errors) == 0, f"Exceções não tratadas na página: {page_errors}"
+
+            browser.close()
+            print("E2E_BROWSER_OK: todos os fluxos desktop/mobile, modais, CSV, backup e PWA offline aprovados (0 erros de console).")
+    finally:
+        httpd.shutdown()
+
+
+if __name__ == "__main__":
+    run_e2e()

@@ -9,3 +9,8 @@ desktop.ini
 node_modules/
 *.log
 *.zip
+
+# Python cache (suíte E2E)
+__pycache__/
+*.pyc
+*.pyo

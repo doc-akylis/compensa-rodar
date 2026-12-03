@@ -1,8 +1,9 @@
 /* ==========================================================================
-   APP.JS — ORQUESTRAÇÃO PRINCIPAL, NAVEGAÇÃO E CONFIGURAÇÃO DO VEÍCULO
+   APP.JS — ORQUESTRAÇÃO PRINCIPAL, VEÍCULO, BACKUP JSON E PWA OFFLINE
    ========================================================================== */
 
 let temporizadorSnackBar = null;
+let backupPendenteRestauracao = null;
 
 /* ==========================================================================
    NOTIFICAÇÃO FLUTUANTE (SNACKBAR / TOAST)
@@ -29,15 +30,25 @@ function mostrarSnackBar(mensagem) {
   temporizadorSnackBar = setTimeout(() => {
     snackbar.classList.remove('snackbar-visivel');
     snackbar.classList.add('snackbar-oculto');
-  }, 3000);
+  }, 3500);
 }
 
 /* ==========================================================================
-   CABEÇALHO DINÂMICO (MODELO DO VEÍCULO E CUSTO POR KM)
+   STATUS DE CONEXÃO OFFLINE E CABEÇALHO DINÂMICO
    ========================================================================== */
 
 /**
- * Atualiza o subtítulo e o badge de custo por km no cabeçalho (AppBar).
+ * Atualiza o indicador visual de modo offline no cabeçalho.
+ */
+function atualizarIndicadorOffline() {
+  const badgeOffline = document.getElementById('badge-status-offline');
+  if (!badgeOffline) return;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  badgeOffline.classList.toggle('hidden', !offline);
+}
+
+/**
+ * Atualiza o subtítulo e o badge de custo operacional no cabeçalho (AppBar).
  */
 function atualizarCabecalho() {
   const config = carregarConfigVeiculo();
@@ -50,7 +61,13 @@ function atualizarCabecalho() {
     elModelo.textContent = config.modelo || 'Meu Veículo';
   }
   if (elCustoKm) {
-    elCustoKm.textContent = `${formatarMoeda(custosKm.totalKm)}/km`;
+    if (!custosKm.valido) {
+      elCustoKm.textContent = 'Config. pendente';
+    } else if (custosKm.modeloRateio === 'por_hora') {
+      elCustoKm.textContent = `${formatarMoeda(custosKm.totalKm)}/km + ${formatarMoeda(custosKm.fixoHora)}/h`;
+    } else {
+      elCustoKm.textContent = `${formatarMoeda(custosKm.totalKm)}/km`;
+    }
   }
 }
 
@@ -59,8 +76,8 @@ function atualizarCabecalho() {
    ========================================================================== */
 
 /**
- * Alterna entre as 4 telas do aplicativo e atualiza a Bottom NavBar.
- * @param {'simulador' | 'historico' | 'custos' | 'veiculo'} nomeTela
+ * Alterna entre as 5 telas do aplicativo e atualiza a Bottom NavBar.
+ * @param {'simulador' | 'historico' | 'custos' | 'veiculo' | 'perfil'} nomeTela
  */
 function mostrarTela(nomeTela) {
   const telas = {
@@ -107,6 +124,7 @@ function mostrarTela(nomeTela) {
     preencherFormularioVeiculo();
   }
   if (nomeTela === 'simulador' && typeof atualizarSimulacao === 'function') {
+    renderizarConfigPlataforma();
     atualizarSimulacao();
   }
   if (nomeTela === 'perfil' && typeof renderizarPerfil === 'function') {
@@ -122,126 +140,312 @@ function mostrarTela(nomeTela) {
    ========================================================================== */
 
 /**
- * Preenche o formulário da Tela 4 com os valores salvos no localStorage.
+ * Preenche o formulário da Tela 4 com os valores salvos e o rateio sincronizado.
  */
 function preencherFormularioVeiculo() {
   const config = carregarConfigVeiculo();
 
   const map = {
     ConfigModelo: config.modelo,
-    ConfigCombustivel: config.precoCombustivel,
-    ConfigConsumo: config.consumoMedio,
-    ConfigCustoFixo: config.custoFixoDiario,
-    ConfigMetaKmDia: config.metaKmDiaria,
-    ConfigManutencaoKm: config.reservaManutencaoKm,
-    ConfigMetaLucroKm: config.metaLucroKm,
-    ConfigMetaLucroHora: config.metaLucroHora
+    ConfigCombustivel: String(config.precoCombustivel).replace('.', ','),
+    ConfigConsumo: String(config.consumoMedio).replace('.', ','),
+    ConfigMetaKmDia: String(config.metaKmDiaria).replace('.', ','),
+    ConfigManutencaoKm: String(config.reservaManutencaoKm).replace('.', ','),
+    ConfigPneusKm: String(config.reservaPneusKm).replace('.', ','),
+    ConfigMetaLucroKm: String(config.metaLucroKm).replace('.', ','),
+    ConfigMetaLucroHora: String(config.metaLucroHora).replace('.', ',')
   };
 
   Object.keys(map).forEach((id) => {
     const el = document.getElementById(id);
-    if (el) el.value = map[id];
+    if (el && document.activeElement !== el) {
+      el.value = map[id];
+    }
   });
 
   atualizarResumoCustoKmConfig(config);
 }
 
 /**
- * Atualiza o card informativo de custo/km dentro da Tela 4.
+ * Atualiza o card informativo de custo operacional na Tela 4.
  * @param {Object} config
  */
 function atualizarResumoCustoKmConfig(config) {
   const custos = calcularCustosPorKm(config);
   const elTotal = document.getElementById('config-resumo-custo-km');
   const elDetalhes = document.getElementById('config-resumo-detalhes');
+  const elFixoSinc = document.getElementById('config-custo-fixo-sincronizado');
 
   if (elTotal) {
-    elTotal.textContent = `${formatarMoeda(custos.totalKm)}/km`;
+    elTotal.textContent = !custos.valido
+      ? 'Pendente'
+      : custos.modeloRateio === 'por_hora'
+      ? `${formatarMoeda(custos.totalKm)}/km + ${formatarMoeda(custos.fixoHora)}/h`
+      : `${formatarMoeda(custos.totalKm)}/km`;
   }
   if (elDetalhes) {
-    elDetalhes.textContent = `Combustível ${formatarMoeda(custos.combustivelKm)} + Manutenção ${formatarMoeda(custos.manutencaoKm)} + Fixo ${formatarMoeda(custos.fixoKm)}`;
+    const parteFixa =
+      custos.modeloRateio === 'por_hora'
+        ? `Fixo ${formatarMoeda(custos.fixoHora)}/h`
+        : `Fixo ${formatarMoeda(custos.fixoKm)}/km`;
+    elDetalhes.textContent = `Combustível ${formatarMoeda(custos.combustivelKm)} + Manutenção ${formatarMoeda(custos.manutencaoKm)} + Pneus ${formatarMoeda(custos.pneusKm)} + ${parteFixa}`;
+  }
+  if (elFixoSinc && custos.rateio) {
+    const r = custos.rateio;
+    if (!r.valido) {
+      elFixoSinc.textContent = r.erroRateio;
+    } else if (r.modelo === 'diario') {
+      elFixoSinc.textContent = `Modelo Diário (${r.diasTrabalhadosMes} dias/mês): ${formatarMoeda(r.custoFixoDiario)}/dia = ${formatarMoeda(r.custoFixoPorKm)}/km`;
+    } else if (r.modelo === 'por_km') {
+      elFixoSinc.textContent = `Modelo por KM (${formatarNumero(r.kmMensalEstimado, 0)} km/mês): ${formatarMoeda(r.custoFixoPorKm)}/km`;
+    } else {
+      elFixoSinc.textContent = `Modelo por Hora (${formatarNumero(r.horasMensaisEstimadas, 0)} h/mês): ${formatarMoeda(r.custoFixoPorHora)}/h`;
+    }
   }
 }
 
 /**
- * Valida e salva as configurações do veículo e metas no localStorage.
+ * Valida estritamente e salva as configurações do veículo e metas no localStorage.
  * @param {SubmitEvent} evento
  */
 function salvarFormularioVeiculo(evento) {
   evento.preventDefault();
 
-  const lerNumero = (id) => {
-    const val = (document.getElementById(id)?.value || '').replace(',', '.');
-    return parseFloat(val);
-  };
+  const lerCampo = (id) => parseNumeroBR(document.getElementById(id)?.value || '');
 
   const modelo = (document.getElementById('ConfigModelo')?.value || '').trim();
-  const precoCombustivel = lerNumero('ConfigCombustivel');
-  const consumoMedio = lerNumero('ConfigConsumo');
-  const custoFixoDiario = lerNumero('ConfigCustoFixo');
-  const metaKmDiaria = lerNumero('ConfigMetaKmDia');
-  const reservaManutencaoKm = lerNumero('ConfigManutencaoKm');
-  const metaLucroKm = lerNumero('ConfigMetaLucroKm');
-  const metaLucroHora = lerNumero('ConfigMetaLucroHora');
+  const pCombustivel = lerCampo('ConfigCombustivel');
+  const pConsumo = lerCampo('ConfigConsumo');
+  const pMetaKmDia = lerCampo('ConfigMetaKmDia');
+  const pManutencaoKm = lerCampo('ConfigManutencaoKm');
+  const pPneusKm = lerCampo('ConfigPneusKm');
+  const pMetaLucroKm = lerCampo('ConfigMetaLucroKm');
+  const pMetaLucroHora = lerCampo('ConfigMetaLucroHora');
 
   if (!modelo) {
     mostrarSnackBar('Informe o modelo do veículo.');
     return;
   }
-  if (!Number.isFinite(precoCombustivel) || precoCombustivel <= 0) {
-    mostrarSnackBar('Informe um preço de combustível válido.');
+  if (!pCombustivel.valido || pCombustivel.vazio || pCombustivel.valor < 0) {
+    mostrarSnackBar('Informe um preço de combustível válido (>= 0).');
     return;
   }
-  if (!Number.isFinite(consumoMedio) || consumoMedio <= 0) {
-    mostrarSnackBar('Informe um consumo médio (km/L) válido.');
+  if (!pConsumo.valido || pConsumo.vazio || pConsumo.valor <= 0) {
+    mostrarSnackBar('Informe um consumo médio (km/L) maior que zero.');
     return;
   }
-  if (!Number.isFinite(custoFixoDiario) || custoFixoDiario < 0) {
-    mostrarSnackBar('Informe um custo fixo diário válido.');
-    return;
-  }
-  if (!Number.isFinite(metaKmDiaria) || metaKmDiaria <= 0) {
+  if (!pMetaKmDia.valido || pMetaKmDia.vazio || pMetaKmDia.valor <= 0) {
     mostrarSnackBar('Informe uma meta de quilometragem diária maior que zero.');
     return;
   }
-  if (!Number.isFinite(reservaManutencaoKm) || reservaManutencaoKm < 0) {
-    mostrarSnackBar('Informe uma reserva de manutenção válida.');
+  if (!pManutencaoKm.valido || pManutencaoKm.vazio || pManutencaoKm.valor < 0) {
+    mostrarSnackBar('Informe uma reserva de manutenção válida (>= 0).');
     return;
   }
-  if (!Number.isFinite(metaLucroKm) || metaLucroKm <= 0) {
-    mostrarSnackBar('Informe uma meta mínima de lucro por km válida.');
+  if (!pPneusKm.valido || pPneusKm.vazio || pPneusKm.valor < 0) {
+    mostrarSnackBar('Informe uma reserva para pneus válida (>= 0).');
     return;
   }
-  if (!Number.isFinite(metaLucroHora) || metaLucroHora <= 0) {
-    mostrarSnackBar('Informe uma meta mínima de lucro por hora válida.');
+  if (!pMetaLucroKm.valido || pMetaLucroKm.vazio || pMetaLucroKm.valor <= 0) {
+    mostrarSnackBar('Informe uma meta mínima de lucro por km maior que zero.');
+    return;
+  }
+  if (!pMetaLucroHora.valido || pMetaLucroHora.vazio || pMetaLucroHora.valor <= 0) {
+    mostrarSnackBar('Informe uma meta mínima de lucro por hora maior que zero.');
     return;
   }
 
   const novaConfig = {
+    versaoSchema: VERSAO_SCHEMA_ATUAL,
     modelo,
-    precoCombustivel: Number(precoCombustivel.toFixed(2)),
-    consumoMedio: Number(consumoMedio.toFixed(2)),
-    custoFixoDiario: Number(custoFixoDiario.toFixed(2)),
-    metaKmDiaria: Number(metaKmDiaria.toFixed(1)),
-    reservaManutencaoKm: Number(reservaManutencaoKm.toFixed(2)),
-    metaLucroKm: Number(metaLucroKm.toFixed(2)),
-    metaLucroHora: Number(metaLucroHora.toFixed(2))
+    precoCombustivel: Number(pCombustivel.valor.toFixed(2)),
+    consumoMedio: Number(pConsumo.valor.toFixed(2)),
+    metaKmDiaria: Number(pMetaKmDia.valor.toFixed(1)),
+    reservaManutencaoKm: Number(pManutencaoKm.valor.toFixed(2)),
+    reservaPneusKm: Number(pPneusKm.valor.toFixed(2)),
+    metaLucroKm: Number(pMetaLucroKm.valor.toFixed(2)),
+    metaLucroHora: Number(pMetaLucroHora.valor.toFixed(2))
   };
 
-  salvarConfigVeiculo(novaConfig);
+  const res = salvarConfigVeiculo(novaConfig);
+  if (!res.ok) {
+    mostrarSnackBar(res.erro || 'Não foi possível salvar as configurações no dispositivo.');
+    return;
+  }
+
   atualizarCabecalho();
+  if (typeof renderizarDespesas === 'function') {
+    renderizarDespesas();
+  }
   atualizarResumoCustoKmConfig(novaConfig);
   atualizarSimulacao();
 
-  mostrarSnackBar('Configurações do veículo e metas salvas!');
+  mostrarSnackBar('Configurações do veículo e metas salvas localmente!');
 }
 
 /* ==========================================================================
-   ÍCONES LUCIDE E SERVICE WORKER (PWA)
+   BACKUP E RESTAURAÇÃO EM JSON (TELA PERFIL)
    ========================================================================== */
 
 /**
- * Atualiza os ícones SVG do Lucide sem gerar erros caso esteja offline.
+ * Exporta todos os dados do perfil ativo em um arquivo JSON com checksum FNV-1a
+ * para detecção de corrupção acidental (não criptográfico).
+ */
+function exportarBackupJSON() {
+  const usuario = typeof obterUsuarioLogado === 'function' ? obterUsuarioLogado() : null;
+  const backup = gerarBackupUsuario(usuario);
+  const json = JSON.stringify(backup, null, 2);
+
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const hoje =
+    typeof obterDataLocalYYYYMMDD === 'function'
+      ? obterDataLocalYYYYMMDD(new Date().toISOString())
+      : new Date().toISOString().slice(0, 10);
+
+  link.href = url;
+  link.download = `compensa-rodar-backup-${hoje}.json`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  const prefs = carregarPreferencias();
+  prefs.ultimoBackupISO = backup.exportadoEmISO;
+  const resPref = salvarPreferencias(prefs);
+  if (typeof renderizarPerfil === 'function') {
+    renderizarPerfil();
+  }
+
+  mostrarSnackBar(
+    resPref.ok
+      ? 'Backup JSON exportado com sucesso!'
+      : 'Arquivo exportado, mas não foi possível registrar a data do backup localmente.'
+  );
+}
+
+/**
+ * Lê o arquivo JSON selecionado, valida estrutura/integridade e exibe prévia antes de sobrescrever.
+ * @param {Event} evento
+ */
+function selecionarArquivoBackup(evento) {
+  const input = evento.target;
+  const arquivo = input && input.files && input.files[0];
+  if (!arquivo) return;
+
+  const leitor = new FileReader();
+  leitor.onload = function (e) {
+    const conteudo = String((e.target && e.target.result) || '');
+    const validacao = validarBackup(conteudo);
+
+    if (!validacao.valido) {
+      backupPendenteRestauracao = null;
+      mostrarSnackBar(validacao.erros[0] || 'Arquivo de backup inválido.');
+      input.value = '';
+      return;
+    }
+
+    backupPendenteRestauracao = validacao;
+    abrirModalRestaurarBackup(validacao);
+    input.value = '';
+  };
+
+  leitor.onerror = function () {
+    mostrarSnackBar('Não foi possível ler o arquivo selecionado.');
+    input.value = '';
+  };
+
+  leitor.readAsText(arquivo, 'utf-8');
+}
+
+/**
+ * Abre o modal de confirmação detalhando o que será importado.
+ * @param {Object} validacao
+ */
+function abrirModalRestaurarBackup(validacao) {
+  const modal = document.getElementById('modal-restaurar-backup');
+  const elResumo = document.getElementById('backup-resumo-importacao');
+  const elAvisos = document.getElementById('backup-avisos-importacao');
+  if (!modal || !elResumo) return;
+
+  const r = validacao.resumo;
+  const dataExp = r.exportadoEmISO
+    ? new Date(r.exportadoEmISO).toLocaleString('pt-BR')
+    : 'Não informada';
+
+  const perfilOrigemTxt =
+    r.perfilOrigem && (r.perfilOrigem.nome || r.perfilOrigem.email)
+      ? `<li>• <strong>Perfil de origem:</strong> ${escaparHTML(r.perfilOrigem.nome || '')}${r.perfilOrigem.email ? ` (${escaparHTML(r.perfilOrigem.email)})` : ''}</li>`
+      : '';
+
+  elResumo.innerHTML = `
+    ${perfilOrigemTxt}
+    <li>• <strong>Veículo:</strong> ${escaparHTML(r.modeloVeiculo)}</li>
+    <li>• <strong>Modelo de rateio:</strong> ${escaparHTML(r.modeloRateio)}</li>
+    <li>• <strong>Corridas no histórico:</strong> ${r.totalCorridas}</li>
+    <li>• <strong>Despesas fixas:</strong> ${r.totalDespesas}</li>
+    <li>• <strong>Versão do backup:</strong> v${validacao.versaoOrigem}</li>
+    <li>• <strong>Exportado em:</strong> ${escaparHTML(dataExp)}</li>
+  `;
+
+  if (elAvisos) {
+    if (validacao.avisos && validacao.avisos.length > 0) {
+      elAvisos.classList.remove('hidden');
+      elAvisos.textContent = validacao.avisos.join(' ');
+    } else {
+      elAvisos.classList.add('hidden');
+      elAvisos.textContent = '';
+    }
+  }
+
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+/**
+ * Fecha o modal de restauração de backup e limpa pendência.
+ */
+function fecharModalRestaurarBackup() {
+  backupPendenteRestauracao = null;
+  const modal = document.getElementById('modal-restaurar-backup');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+/**
+ * Confirma e aplica a restauração com rollback em caso de erro.
+ */
+function confirmarRestauracaoBackup() {
+  if (!backupPendenteRestauracao) return;
+
+  const res = restaurarBackup(backupPendenteRestauracao);
+  fecharModalRestaurarBackup();
+
+  if (!res.ok) {
+    mostrarSnackBar(res.erro || 'Erro ao restaurar backup. Dados anteriores preservados.');
+    return;
+  }
+
+  atualizarCabecalho();
+  if (typeof renderizarDashboard === 'function') renderizarDashboard();
+  if (typeof renderizarDespesas === 'function') renderizarDespesas();
+  preencherFormularioVeiculo();
+  if (typeof renderizarConfigPlataforma === 'function') renderizarConfigPlataforma();
+  if (typeof atualizarSimulacao === 'function') atualizarSimulacao();
+  if (typeof renderizarPerfil === 'function') renderizarPerfil();
+
+  mostrarSnackBar('Backup restaurado com sucesso!');
+}
+
+/* ==========================================================================
+   ÍCONES LOCAIS E SERVICE WORKER (PWA)
+   ========================================================================== */
+
+/**
+ * Atualiza os ícones SVG locais sem depender de rede.
  */
 function atualizarIcones() {
   if (
@@ -273,10 +477,49 @@ function registrarServiceWorker() {
    ========================================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
+  if (typeof registrarObservadorPersistencia === 'function') {
+    registrarObservadorPersistencia((evento) => {
+      if (evento && evento.erro) {
+        mostrarSnackBar(evento.erro);
+      }
+    });
+  }
+
   const formVeiculo = document.getElementById('form-veiculo');
   if (formVeiculo) {
     formVeiculo.addEventListener('submit', salvarFormularioVeiculo);
   }
+
+  const formConcluir = document.getElementById('form-concluir-corrida');
+  if (formConcluir) {
+    formConcluir.addEventListener('submit', confirmarConclusaoCorrida);
+  }
+
+  [
+    'ConcluirValorRecebido',
+    'ConcluirTaxaDescontada',
+    'ConcluirDistancia',
+    'ConcluirTempo'
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && typeof atualizarPreviewConclusao === 'function') {
+      el.addEventListener('input', atualizarPreviewConclusao);
+    }
+  });
+
+  const formCancelar = document.getElementById('form-cancelar-corrida');
+  if (formCancelar) {
+    formCancelar.addEventListener('submit', confirmarCancelamentoCorrida);
+  }
+
+  const inputBackup = document.getElementById('input-restaurar-backup');
+  if (inputBackup) {
+    inputBackup.addEventListener('change', selecionarArquivoBackup);
+  }
+
+  window.addEventListener('online', atualizarIndicadorOffline);
+  window.addEventListener('offline', atualizarIndicadorOffline);
+  atualizarIndicadorOffline();
 
   atualizarCabecalho();
   inicializarSimulador();

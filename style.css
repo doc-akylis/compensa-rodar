@@ -14,7 +14,7 @@
   --cor-card: #FFFFFF;            /* Fundo dos cards */
 }
 
-/* Ajuste base para rolagem suave e aparência nativa no celular */
+/* Ajuste base para rolagem suave e aparência nativa no celular (sem fontes externas) */
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
@@ -22,7 +22,7 @@ html {
 
 body {
   background-color: #DCE5E3;
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
 /* Container que simula o celular no desktop e ocupa 100% no mobile */

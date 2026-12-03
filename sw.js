@@ -1,34 +1,63 @@
 /* ==========================================================================
-   SW.JS — SERVICE WORKER LEVE (ESTRATÉGIA NETWORK-FIRST)
+   SW.JS — SERVICE WORKER OFFLINE v2 (NETWORK-FIRST COM CACHE SELETIVO)
    ========================================================================== */
 
-const NOME_CACHE = 'compensa-rodar-cache-v1';
+const CACHE_PREFIX = 'compensa-rodar-cache-';
+const NOME_CACHE = 'compensa-rodar-cache-v2';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
   './index.html',
   './style.css',
+  './assets/tailwind.css',
+  './assets/icons.js',
   './storage.js',
   './auth.js',
+  './expenses.js',
   './calculator.js',
   './dashboard.js',
-  './expenses.js',
   './app.js',
   './manifest.json',
   './assets/icon.svg'
 ];
 
-/* 1. Instalação: guarda os arquivos essenciais no cache inicial */
+const ARQUIVOS_OPCIONAIS = [];
+
+/**
+ * Busca e armazena um recurso individual somente se a resposta HTTP for válida (200 OK).
+ * @param {Cache} cache
+ * @param {string} url
+ * @returns {Promise<void>}
+ */
+async function cachearRecursoValido(cache, url) {
+  const resposta = await fetch(url, { cache: 'no-cache' });
+  if (!resposta || !resposta.ok || resposta.status !== 200) {
+    throw new Error(`Falha ao cachear ${url}: HTTP ${resposta ? resposta.status : 'desconhecido'}`);
+  }
+  await cache.put(url, resposta);
+}
+
+/* 1. Instalação: garante essenciais no cache e tolera falha em opcionais */
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
-    caches
-      .open(NOME_CACHE)
-      .then((cache) => cache.addAll(ARQUIVOS_ESSENCIAIS))
-      .then(() => self.skipWaiting())
+    (async () => {
+      const cache = await caches.open(NOME_CACHE);
+      await Promise.all(
+        ARQUIVOS_ESSENCIAIS.map((url) => cachearRecursoValido(cache, url))
+      );
+
+      if (ARQUIVOS_OPCIONAIS.length > 0) {
+        await Promise.allSettled(
+          ARQUIVOS_OPCIONAIS.map((url) => cachearRecursoValido(cache, url))
+        );
+      }
+
+      await self.skipWaiting();
+    })()
   );
 });
 
-/* 2. Ativação: limpa versões antigas de cache se o nome for atualizado */
+/* 2. Ativação: remove SOMENTE caches antigos pertencentes ao Compensa Rodar? */
 self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     caches
@@ -36,7 +65,7 @@ self.addEventListener('activate', (evento) => {
       .then((nomesCaches) =>
         Promise.all(
           nomesCaches
-            .filter((nome) => nome !== NOME_CACHE)
+            .filter((nome) => nome.startsWith(CACHE_PREFIX) && nome !== NOME_CACHE)
             .map((nome) => caches.delete(nome))
         )
       )
@@ -44,7 +73,7 @@ self.addEventListener('activate', (evento) => {
   );
 });
 
-/* 3. Interceptação de requisições (Estratégia Network-First) */
+/* 3. Interceptação de requisições (mesma origem, GET, Network-First) */
 self.addEventListener('fetch', (evento) => {
   if (evento.request.method !== 'GET') return;
 
@@ -54,15 +83,32 @@ self.addEventListener('fetch', (evento) => {
   evento.respondWith(
     fetch(evento.request)
       .then((respostaDaRede) => {
-        if (respostaDaRede && respostaDaRede.status === 200) {
+        if (
+          respostaDaRede &&
+          respostaDaRede.ok &&
+          respostaDaRede.status === 200 &&
+          (respostaDaRede.type === 'basic' || !respostaDaRede.type)
+        ) {
           const copia = respostaDaRede.clone();
           caches.open(NOME_CACHE).then((cache) => cache.put(evento.request, copia));
         }
         return respostaDaRede;
       })
-      .catch(() => {
-        return caches.match(evento.request).then((respostaCache) => {
-          return respostaCache || caches.match('./index.html');
+      .catch(async () => {
+        const respostaCache = await caches.match(evento.request);
+        if (respostaCache) {
+          return respostaCache;
+        }
+
+        if (evento.request.mode === 'navigate') {
+          const fallbackHtml = await caches.match('./index.html');
+          if (fallbackHtml) return fallbackHtml;
+        }
+
+        return new Response('Recurso indisponível offline.', {
+          status: 503,
+          statusText: 'Offline',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
       })
   );

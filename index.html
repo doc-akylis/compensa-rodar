@@ -6,7 +6,7 @@
 
   <!-- Metatags PWA -->
   <meta name="theme-color" content="#0A2623" />
-  <meta name="description" content="Compensa Rodar? — Calculadora de viabilidade de corridas e gestão financeira para motoristas de aplicativo." />
+  <meta name="description" content="Compensa Rodar? — Calculadora de viabilidade de corridas e gestão financeira offline para motoristas de aplicativo." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
@@ -17,19 +17,14 @@
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
   <link rel="apple-touch-icon" href="./assets/icon.svg" />
 
-  <!-- Tipografia Oficial: Plus Jakarta Sans -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS via CDN (Zero Build, conforme template base) -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Lucide Icons via CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Tailwind CSS compilado localmente (100% offline) -->
+  <link rel="stylesheet" href="./assets/tailwind.css" />
 
   <!-- Folha de estilos personalizada -->
   <link rel="stylesheet" href="./style.css" />
+
+  <!-- Ícones SVG locais (sem dependência de CDN) -->
+  <script src="./assets/icons.js"></script>
 </head>
 <body class="antialiased text-slate-800">
 
@@ -37,15 +32,14 @@
   <div class="app-container max-w-md mx-auto min-h-screen shadow-2xl flex flex-col relative">
 
     <!-- ===================================================================
-         === TELA DE REGISTRO DE CONTA E LOGIN (PRIMEIRA PÁGINA) ===
+         === TELA DE PERFIS LOCAIS (SEM SENHAS EM TEXTO PURO) ===
          =================================================================== -->
     <section
       id="tela-auth"
-      aria-label="Registro e autenticação de usuário"
+      aria-label="Seleção e criação de perfil local"
       class="flex-1 flex flex-col justify-center px-5 py-8 animar-entrada"
     >
-      <!-- Identidade Visual da Marca -->
-      <div class="text-center mb-6">
+      <div class="text-center mb-5">
         <img
           src="./assets/icon.svg"
           alt="Logo Compensa Rodar?"
@@ -55,13 +49,17 @@
           Compensa <span class="text-[#16A34A]">Rodar?</span>
         </h1>
         <p class="text-xs text-slate-500 mt-1">
-          Crie sua conta gratuita para salvar seu veículo, corridas e metas
+          Crie ou acesse seu perfil local para isolar veículo, corridas e metas
         </p>
       </div>
 
-      <!-- Cartão de Cadastro / Login -->
+      <!-- Aviso transparente de Modo Local -->
+      <div class="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 mb-4 text-[11px] text-amber-900 leading-snug">
+        <strong>Modo Local (Offline):</strong> seus dados ficam salvos apenas neste navegador/aparelho. Não armazenamos senhas. Faça backups JSON regularmente na aba <strong>Perfil</strong>.
+      </div>
+
+      <!-- Cartão de Perfil Local -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
-        <!-- Abas de alternância (Criar Conta primeiro) -->
         <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-2xl mb-5">
           <button
             type="button"
@@ -69,7 +67,7 @@
             onclick="alternarAbaAuth('registro')"
             class="py-2.5 rounded-xl text-xs font-bold bg-[#0A2623] text-[#3CE393] shadow-sm transition-all"
           >
-            Criar Conta
+            Criar Perfil
           </button>
           <button
             type="button"
@@ -77,11 +75,11 @@
             onclick="alternarAbaAuth('login')"
             class="py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all"
           >
-            Entrar
+            Perfis Locais
           </button>
         </div>
 
-        <!-- Formulário de Cadastro (Primeira Página) -->
+        <!-- Formulário de Novo Perfil Local -->
         <form id="form-registro" class="space-y-3.5" novalidate>
           <div>
             <label for="RegistroNome" class="block text-xs font-bold text-slate-700 mb-1">
@@ -99,7 +97,7 @@
 
           <div>
             <label for="RegistroEmail" class="block text-xs font-bold text-slate-700 mb-1">
-              E-mail <span class="text-rose-500">*</span>
+              E-mail de Identificação <span class="text-rose-500">*</span>
             </label>
             <input
               type="email"
@@ -112,21 +110,6 @@
           </div>
 
           <div>
-            <label for="RegistroSenha" class="block text-xs font-bold text-slate-700 mb-1">
-              Senha <span class="text-rose-500">*</span>
-            </label>
-            <input
-              type="password"
-              id="RegistroSenha"
-              required
-              minlength="4"
-              maxlength="40"
-              placeholder="Mínimo de 4 caracteres"
-              class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400"
-            />
-          </div>
-
-          <div>
             <label for="RegistroBio" class="block text-xs font-bold text-slate-700 mb-1">
               Cidade / Apps que utiliza <span class="text-xs font-normal text-slate-400">(opcional)</span>
             </label>
@@ -134,7 +117,7 @@
               type="text"
               id="RegistroBio"
               maxlength="120"
-              placeholder="Ex.: São Paulo • Uber e 99"
+              placeholder="Ex.: Macapá • Uber e 99"
               class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400"
             />
           </div>
@@ -156,15 +139,17 @@
             class="btn-destaque w-full py-3 rounded-2xl text-sm font-extrabold shadow-md flex items-center justify-center gap-2 mt-1"
           >
             <i data-lucide="user-plus" class="w-4 h-4"></i>
-            Criar Conta e Começar
+            Criar Perfil Local e Começar
           </button>
         </form>
 
-        <!-- Formulário de Login -->
+        <!-- Acesso a Perfis Locais Existentes -->
         <form id="form-login" class="space-y-4 hidden" novalidate>
+          <div id="lista-perfis-locais" class="hidden"></div>
+
           <div>
             <label for="LoginEmail" class="block text-xs font-bold text-slate-700 mb-1">
-              E-mail
+              Acessar perfil pelo e-mail cadastrado
             </label>
             <input
               type="email"
@@ -175,31 +160,18 @@
             />
           </div>
 
-          <div>
-            <label for="LoginSenha" class="block text-xs font-bold text-slate-700 mb-1">
-              Senha
-            </label>
-            <input
-              type="password"
-              id="LoginSenha"
-              required
-              placeholder="••••••"
-              class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 placeholder-slate-400"
-            />
-          </div>
-
           <button
             type="submit"
             class="btn-tema w-full py-3 rounded-2xl text-sm font-bold shadow-md flex items-center justify-center gap-2"
           >
             <i data-lucide="log-in" class="w-4 h-4 text-[#3CE393]"></i>
-            Entrar na Conta
+            Acessar Perfil Local
           </button>
         </form>
       </div>
 
-      <p class="text-[11px] text-center text-slate-400 mt-5 px-4">
-        Seus dados e histórico ficam salvos com segurança localmente neste dispositivo.
+      <p class="text-[11px] text-center text-slate-500 mt-5 px-4">
+        Uso local sem servidor: não oferece proteção contra acesso físico ao aparelho.
       </p>
     </section>
 
@@ -220,21 +192,28 @@
             class="w-10 h-10 rounded-xl bg-white/10 p-0.5 shadow-sm shrink-0"
           />
           <div class="min-w-0">
-            <h1 class="text-lg font-extrabold leading-tight tracking-tight truncate">
-              Compensa <span class="text-[#3CE393]">Rodar?</span>
-            </h1>
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-lg font-extrabold leading-tight tracking-tight truncate">
+                Compensa <span class="text-[#3CE393]">Rodar?</span>
+              </h1>
+              <span
+                id="badge-status-offline"
+                class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-400/20 text-amber-300 border border-amber-300/30 shrink-0"
+              >
+                Offline
+              </span>
+            </div>
             <p id="header-modelo-veiculo" class="text-xs text-white/75 truncate">
               Chevrolet Onix 1.0
             </p>
           </div>
         </div>
 
-        <!-- Badge dinâmico com o Custo Total por KM -->
         <button
           type="button"
           onclick="mostrarTela('veiculo')"
-          class="bg-[#3CE393]/15 border border-[#3CE393]/35 backdrop-blur-sm px-3 py-1.5 rounded-full text-xs font-bold text-[#3CE393] flex items-center gap-1.5 shrink-0 hover:bg-[#3CE393]/25 transition-colors"
-          title="Seu custo operacional total por km (toque para configurar)"
+          class="bg-[#3CE393]/15 border border-[#3CE393]/35 px-3 py-1.5 rounded-full text-xs font-bold text-[#3CE393] flex items-center gap-1.5 shrink-0 hover:bg-[#3CE393]/25 transition-colors"
+          title="Seu custo operacional configurado (toque para configurar)"
         >
           <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
           <span id="header-custo-km">R$ 0,00/km</span>
@@ -250,7 +229,7 @@
            ================================================================= -->
       <section id="tela-simulador" class="space-y-4 animar-entrada" aria-label="Simulador de corrida em tempo real">
 
-        <!-- Seletor de Plataforma -->
+        <!-- Seletor de Plataforma + Taxa Individual -->
         <div>
           <div class="flex items-center justify-between mb-2 px-1">
             <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -265,6 +244,7 @@
               Limpar
             </button>
           </div>
+
           <div class="grid grid-cols-4 gap-2">
             <button
               type="button"
@@ -303,74 +283,208 @@
               Particular
             </button>
           </div>
+
+          <!-- Barra de resumo + botão de configuração de taxa da plataforma -->
+          <div class="mt-2.5 bg-white rounded-2xl px-3.5 py-2.5 border border-slate-200/80 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <span id="plataforma-taxa-resumo" class="text-[11px] font-semibold text-slate-600 truncate">
+                Uber: valor já líquido (sem desconto de comissão)
+              </span>
+              <button
+                type="button"
+                onclick="alternarPainelTaxaPlataforma()"
+                class="text-[11px] font-bold text-[#0A2623] bg-[#3CE393]/25 hover:bg-[#3CE393]/40 px-2.5 py-1 rounded-lg shrink-0 transition-colors"
+              >
+                Configurar taxa
+              </button>
+            </div>
+
+            <!-- Painel colapsável de taxa independente por plataforma -->
+            <div id="painel-taxa-plataforma" class="hidden mt-3 pt-3 border-t border-slate-100 space-y-3">
+              <div id="plataforma-taxa-titulo" class="text-xs font-bold text-[#0A2623]">
+                Regra de valor — Uber
+              </div>
+
+              <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                <button
+                  type="button"
+                  id="btn-modo-liquido"
+                  onclick="alterarModoValorPlataforma('liquido')"
+                  class="py-2 px-2.5 rounded-xl text-xs font-bold bg-[#0A2623] text-[#3CE393] shadow-sm transition-all"
+                >
+                  Já é Líquido
+                </button>
+                <button
+                  type="button"
+                  id="btn-modo-bruto"
+                  onclick="alterarModoValorPlataforma('bruto')"
+                  class="py-2 px-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all"
+                >
+                  Valor Bruto (-Taxa)
+                </button>
+              </div>
+
+              <form id="form-taxa-plataforma" class="space-y-2.5" novalidate>
+                <div id="plataforma-campos-bruto" class="hidden space-y-2.5">
+                  <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label for="plat-taxa-percentual" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Comissão (%)
+                      </label>
+                      <input
+                        type="text"
+                        id="plat-taxa-percentual"
+                        inputmode="decimal"
+                        placeholder="Ex.: 25"
+                        class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label for="plat-taxa-fixa" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Taxa Fixa (R$)
+                      </label>
+                      <input
+                        type="text"
+                        id="plat-taxa-fixa"
+                        inputmode="decimal"
+                        placeholder="Ex.: 0,75"
+                        class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="submit"
+                    class="btn-tema w-full py-2 rounded-xl text-xs font-bold"
+                  >
+                    Salvar Taxa desta Plataforma
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
 
-        <!-- Entradas Rápidas da Oferta -->
-        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+        <!-- Entradas da Oferta -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div>
+            <label for="sim-valor" class="block text-xs font-bold text-slate-600 mb-1">
+              Valor Informado da Corrida (R$)
+            </label>
+            <input
+              type="text"
+              id="sim-valor"
+              inputmode="decimal"
+              placeholder="Ex.: 24,50"
+              class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base font-bold text-slate-900 placeholder-slate-400"
+            />
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="sim-valor" class="block text-xs font-bold text-slate-600 mb-1">
-                Valor da Corrida (R$)
-              </label>
-              <input
-                type="number"
-                id="sim-valor"
-                inputmode="decimal"
-                step="0.01"
-                min="0"
-                placeholder="Ex.: 24,50"
-                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base font-bold text-slate-900 placeholder-slate-400"
-              />
-            </div>
-
-            <div>
-              <label for="sim-minutos" class="block text-xs font-bold text-slate-600 mb-1">
-                Tempo Total (min)
-              </label>
-              <input
-                type="number"
-                id="sim-minutos"
-                inputmode="numeric"
-                step="1"
-                min="0"
-                placeholder="Ex.: 22"
-                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base font-bold text-slate-900 placeholder-slate-400"
-              />
-            </div>
-
-            <div>
               <label for="sim-km-embarque" class="block text-xs font-bold text-slate-600 mb-1">
-                Até o Embarque (km)
+                Dist. até Embarque (km)
               </label>
               <input
-                type="number"
+                type="text"
                 id="sim-km-embarque"
                 inputmode="decimal"
-                step="0.1"
-                min="0"
                 placeholder="Ex.: 1,8"
-                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base font-bold text-slate-900 placeholder-slate-400"
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400"
               />
             </div>
 
             <div>
               <label for="sim-km-viagem" class="block text-xs font-bold text-slate-600 mb-1">
-                Da Viagem (km)
+                Dist. da Viagem (km)
               </label>
               <input
-                type="number"
+                type="text"
                 id="sim-km-viagem"
                 inputmode="decimal"
-                step="0.1"
-                min="0"
                 placeholder="Ex.: 9,2"
-                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base font-bold text-slate-900 placeholder-slate-400"
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400"
               />
+            </div>
+
+            <div>
+              <label for="sim-tempo-embarque" class="block text-xs font-bold text-slate-600 mb-1">
+                Tempo Embarque (min)
+              </label>
+              <input
+                type="text"
+                id="sim-tempo-embarque"
+                inputmode="decimal"
+                placeholder="Ex.: 5"
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400"
+              />
+            </div>
+
+            <div>
+              <label for="sim-tempo-viagem" class="block text-xs font-bold text-slate-600 mb-1">
+                Tempo Viagem (min)
+              </label>
+              <input
+                type="text"
+                id="sim-tempo-viagem"
+                inputmode="decimal"
+                placeholder="Ex.: 18"
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold text-slate-900 placeholder-slate-400"
+              />
+            </div>
+          </div>
+
+          <!-- Campos opcionais de deslocamento pós-desembarque -->
+          <div class="pt-1 border-t border-slate-100">
+            <button
+              type="button"
+              onclick="alternarCamposAdicionais()"
+              class="text-xs font-bold text-[#0A2623] hover:text-[#16A34A] inline-flex items-center gap-1.5 transition-colors"
+            >
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+              <span id="sim-adicionais-label">Adicionar deslocamento pós-desembarque (opcional)</span>
+            </button>
+
+            <div id="sim-campos-adicionais" class="hidden grid grid-cols-2 gap-3 mt-2.5">
+              <div>
+                <label for="sim-km-adicional" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Dist. Adicional (km)
+                </label>
+                <input
+                  type="text"
+                  id="sim-km-adicional"
+                  inputmode="decimal"
+                  placeholder="0"
+                  class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-900 placeholder-slate-400"
+                />
+              </div>
+
+              <div>
+                <label for="sim-tempo-adicional" class="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Tempo Adicional (min)
+                </label>
+                <input
+                  type="text"
+                  id="sim-tempo-adicional"
+                  inputmode="decimal"
+                  placeholder="0"
+                  class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-900 placeholder-slate-400"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- Banner de Veredito Dinâmico -->
+        <!-- Alerta de Erros de Validação -->
+        <div
+          id="sim-erros"
+          class="hidden bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-xs text-rose-800"
+          role="alert"
+        >
+          <strong class="block font-bold mb-1">Não foi possível calcular com os dados informados:</strong>
+          <ul id="sim-erros-lista" class="space-y-0.5"></ul>
+        </div>
+
+        <!-- Banner de Veredito Dinâmico + Explicação Objetiva -->
         <div
           id="banner-veredito"
           class="rounded-3xl p-4 shadow-md transition-colors duration-200"
@@ -393,16 +507,18 @@
             </div>
             <div class="text-right shrink-0">
               <span class="block text-[10px] uppercase tracking-wider opacity-80 font-semibold">
-                Lucro Real
+                Lucro Estimado
               </span>
               <strong id="veredito-lucro" class="text-2xl font-extrabold leading-none">
                 R$ 0,00
               </strong>
             </div>
           </div>
+
+          <ul id="veredito-motivos" class="mt-3 pt-2.5 border-t border-white/15 space-y-1"></ul>
         </div>
 
-        <!-- Métricas de Eficiência (R$/km, R$/hora, Distância Total) -->
+        <!-- Métricas de Eficiência (R$/km, R$/hora, Distância + Tempo Totais) -->
         <div class="grid grid-cols-3 gap-2.5">
           <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 text-center">
             <span class="block text-[11px] font-semibold text-slate-500">Líquido/km</span>
@@ -425,48 +541,60 @@
           </div>
 
           <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80 text-center">
-            <span class="block text-[11px] font-semibold text-slate-500">Dist. Total</span>
+            <span class="block text-[11px] font-semibold text-slate-500">Totais</span>
             <strong id="sim-distancia-total" class="block text-sm font-extrabold text-slate-900 mt-0.5">
               0,0 km
             </strong>
-            <span class="block text-[10px] text-slate-400 mt-0.5">
-              Embarque + Rota
+            <span id="sim-tempo-total" class="block text-[10px] text-slate-500 font-semibold mt-0.5">
+              0 min
             </span>
           </div>
         </div>
 
-        <!-- Raio-X Detalhado dos Descontos -->
+        <!-- Raio-X Detalhado (Receita, Taxas, Custos Operacionais) -->
         <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
           <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-1.5">
             <i data-lucide="receipt" class="w-3.5 h-3.5 text-[#0A2623]"></i>
-            Raio-X da Corrida
+            Raio-X da Corrida (Estimativa)
           </h3>
 
           <div class="space-y-2 text-xs">
             <div class="flex items-center justify-between">
-              <span class="text-slate-600">Valor Bruto da Oferta</span>
-              <strong id="rx-bruto" class="text-slate-800 font-bold">R$ 0,00</strong>
+              <span class="text-slate-600">Valor informado na oferta</span>
+              <strong id="rx-informado" class="text-slate-800 font-bold">R$ 0,00</strong>
+            </div>
+            <div id="rx-taxa-linha" class="hidden flex items-center justify-between">
+              <span id="rx-taxa-label" class="text-slate-500">(-) Taxa da plataforma</span>
+              <span id="rx-taxa" class="text-amber-700 font-semibold">- R$ 0,00</span>
+            </div>
+            <div class="flex items-center justify-between pb-1.5 border-b border-slate-100">
+              <span class="text-slate-700 font-semibold">(=) Receita considerada no cálculo</span>
+              <strong id="rx-bruto" class="text-slate-900 font-bold">R$ 0,00</strong>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-slate-500">(-) Combustível estimado</span>
               <span id="rx-combustivel" class="text-rose-600 font-semibold">- R$ 0,00</span>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">(-) Reserva manutenção/pneus</span>
+              <span class="text-slate-500">(-) Manutenção e desgaste</span>
               <span id="rx-manutencao" class="text-rose-600 font-semibold">- R$ 0,00</span>
             </div>
             <div class="flex items-center justify-between">
-              <span class="text-slate-500">(-) Rateio custo fixo diário</span>
+              <span class="text-slate-500">(-) Reserva de pneus</span>
+              <span id="rx-pneus" class="text-rose-600 font-semibold">- R$ 0,00</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span id="rx-fixo-label" class="text-slate-500">(-) Custo fixo (rateio)</span>
               <span id="rx-fixo" class="text-rose-600 font-semibold">- R$ 0,00</span>
             </div>
             <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-              <span class="text-sm font-bold text-slate-800">(=) Lucro Líquido Real</span>
+              <span class="text-sm font-bold text-slate-800">(=) Lucro Líquido Estimado</span>
               <strong id="rx-liquido" class="text-sm font-extrabold text-emerald-700">R$ 0,00</strong>
             </div>
           </div>
         </div>
 
-        <!-- Botões de Ação (Aceitar e Salvar / Recusei) -->
+        <!-- Botões de Decisão Inicial -->
         <div class="grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -487,18 +615,18 @@
             class="btn-destaque py-3.5 px-4 rounded-2xl text-sm font-extrabold shadow-md disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
           >
             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            Aceitar e Salvar
+            Aceitar Corrida
           </button>
         </div>
 
       </section>
 
       <!-- =================================================================
-           === TELA 2: FECHAMENTO FINANCEIRO E HISTÓRICO ===
+           === TELA 2: FECHAMENTO REALIZADO E HISTÓRICO ===
            ================================================================= -->
       <section id="tela-historico" class="hidden space-y-4 animar-entrada" aria-label="Fechamento financeiro e histórico">
 
-        <!-- Filtro Rápido e Exportação CSV -->
+        <!-- Filtro de Período e Exportação CSV -->
         <div class="flex items-center justify-between gap-2">
           <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-2xl border border-slate-200/80 shadow-sm">
             <button
@@ -529,12 +657,12 @@
           </button>
         </div>
 
-        <!-- Card de Resumo Consolidado -->
+        <!-- Card Principal: Fechamento REALIZADO (apenas corridas concluídas) -->
         <div class="bg-tema-primario text-white rounded-3xl p-4 shadow-md">
           <div class="flex items-center justify-between mb-3">
             <div>
               <span class="text-[11px] uppercase tracking-wider text-white/70 font-semibold">
-                Lucro Líquido Acumulado
+                Lucro Líquido Realizado (Concluídas)
               </span>
               <div id="dash-lucro-liquido" class="text-2xl font-extrabold text-[#3CE393]">
                 R$ 0,00
@@ -548,37 +676,66 @@
 
           <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/10 text-xs">
             <div class="bg-white/10 rounded-2xl p-2.5">
-              <span class="block text-white/70 text-[11px]">Faturamento Bruto</span>
+              <span class="block text-white/70 text-[11px]">Faturamento Realizado</span>
               <strong id="dash-faturamento-bruto" class="text-sm font-bold text-white">R$ 0,00</strong>
             </div>
             <div class="bg-white/10 rounded-2xl p-2.5">
-              <span class="block text-white/70 text-[11px]">Custos Totais</span>
+              <span class="block text-white/70 text-[11px]">Custos Realizados</span>
               <strong id="dash-custos-totais" class="text-sm font-bold text-rose-300">R$ 0,00</strong>
             </div>
           </div>
 
+          <div
+            id="dash-taxas-linha"
+            class="hidden mt-2 bg-white/10 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs"
+          >
+            <span class="text-white/75 text-[11px]">Taxas Realizadas (descontadas no lucro)</span>
+            <strong id="dash-taxas-realizadas" class="text-amber-300 font-bold">- R$ 0,00</strong>
+          </div>
+
           <div class="grid grid-cols-3 gap-2 mt-2.5 text-center text-xs">
             <div class="bg-white/5 rounded-xl p-2">
-              <span class="block text-white/65 text-[10px]">Distância</span>
+              <span class="block text-white/65 text-[10px]">Dist. Realizada</span>
               <strong id="dash-distancia-total" class="text-xs font-bold text-white">0,0 km</strong>
             </div>
             <div class="bg-white/5 rounded-xl p-2">
-              <span class="block text-white/65 text-[10px]">Tempo Rodado</span>
+              <span class="block text-white/65 text-[10px]">Horas Trab.</span>
               <strong id="dash-tempo-rodado" class="text-xs font-bold text-white">0,0 h</strong>
             </div>
             <div class="bg-white/5 rounded-xl p-2">
-              <span class="block text-white/65 text-[10px]">Aceitas</span>
-              <strong id="dash-qtd-aceitas" class="text-xs font-bold text-[#3CE393]">0</strong>
+              <span class="block text-white/65 text-[10px]">Concluídas</span>
+              <strong id="dash-qtd-concluidas" class="text-xs font-bold text-[#3CE393]">0</strong>
               <span id="dash-qtd-simuladas" class="block text-[9px] text-white/55">0 simulada(s)</span>
             </div>
           </div>
         </div>
 
-        <!-- Cabeçalho da Lista -->
-        <div class="flex items-center justify-between px-1">
-          <h2 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
-            Histórico de Simulações
-          </h2>
+        <!-- Card Secundário: Em Andamento (Estimado) e Demais Estados -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/80 grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="bg-amber-50 rounded-xl p-2 border border-amber-100">
+            <span class="block text-[10px] font-semibold text-amber-800">Em Andamento</span>
+            <strong id="dash-qtd-aceitas" class="block text-sm font-extrabold text-amber-900">0</strong>
+            <span class="block text-[10px] text-amber-700">Est: <span id="dash-lucro-estimado-andamento">R$ 0,00</span></span>
+          </div>
+          <div class="bg-rose-50 rounded-xl p-2 border border-rose-100">
+            <span class="block text-[10px] font-semibold text-rose-700">Recusadas</span>
+            <strong id="dash-qtd-recusadas" class="block text-sm font-extrabold text-rose-800">0</strong>
+            <span class="block text-[10px] text-rose-600">Sem receita</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-2 border border-slate-200">
+            <span class="block text-[10px] font-semibold text-slate-600">Canceladas</span>
+            <strong id="dash-qtd-canceladas" class="block text-sm font-extrabold text-slate-800">0</strong>
+            <span class="block text-[10px] text-slate-500">Custo: <span id="dash-custos-cancelamento">R$ 0,00</span></span>
+          </div>
+        </div>
+
+        <!-- Filtro por Status na Lista -->
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <button type="button" data-filtro-status="todas" onclick="alterarFiltroStatus('todas')" class="chip-plataforma-ativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Todas</button>
+          <button type="button" data-filtro-status="aceita" onclick="alterarFiltroStatus('aceita')" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Em Andamento</button>
+          <button type="button" data-filtro-status="concluida" onclick="alterarFiltroStatus('concluida')" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Concluídas</button>
+          <button type="button" data-filtro-status="recusada" onclick="alterarFiltroStatus('recusada')" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Recusadas</button>
+          <button type="button" data-filtro-status="cancelada" onclick="alterarFiltroStatus('cancelada')" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Canceladas</button>
         </div>
 
         <!-- Lista Cronológica -->
@@ -592,9 +749,9 @@
           <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-slate-100 flex items-center justify-center text-[#0A2623]">
             <i data-lucide="history" class="w-7 h-7"></i>
           </div>
-          <h3 class="text-sm font-bold text-slate-700 mb-1">Nenhuma corrida registrada</h3>
+          <h3 class="text-sm font-bold text-slate-700 mb-1">Nenhuma corrida neste filtro</h3>
           <p class="text-xs text-slate-500 mb-4">
-            Simule uma oferta e toque em "Aceitar e Salvar" ou "Recusei" para acompanhar seu fechamento.
+            Simule uma oferta e aceite para acompanhar a viagem, depois conclua com os dados reais.
           </p>
           <button
             type="button"
@@ -609,11 +766,10 @@
       </section>
 
       <!-- =================================================================
-           === TELA 3: RATEIO DE CUSTOS FIXOS MENSAIS ===
+           === TELA 3: RATEIO DE CUSTOS FIXOS MENSAIS (FONTE ÚNICA) ===
            ================================================================= -->
       <section id="tela-custos" class="hidden space-y-4 animar-entrada" aria-label="Rateio de custos fixos mensais">
 
-        <!-- Card de Cálculo em Tempo Real do Rateio -->
         <div class="bg-tema-primario text-white rounded-3xl p-4 shadow-md space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -625,7 +781,7 @@
               </div>
             </div>
             <div class="text-right">
-              <span class="text-[11px] uppercase tracking-wider text-white/70 font-semibold">
+              <span id="custos-rateio-label" class="text-[11px] uppercase tracking-wider text-white/70 font-semibold">
                 Custo Fixo Diário
               </span>
               <div id="custos-diario-calculado" class="text-xl font-extrabold text-[#3CE393] mt-0.5">
@@ -634,8 +790,41 @@
             </div>
           </div>
 
-          <!-- Slider de Dias Trabalhados (15 a 30 dias) -->
-          <div class="bg-white/10 rounded-2xl p-3">
+          <!-- Seletor de Modalidade de Rateio (apenas 1 ativo por vez) -->
+          <div>
+            <span class="block text-[11px] text-white/75 font-semibold mb-1.5">
+              Modalidade de rateio ativa:
+            </span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                data-modelo-rateio="diario"
+                onclick="selecionarModeloRateio('diario')"
+                class="chip-plataforma-ativo border py-2 px-2 rounded-xl text-xs font-bold transition-all"
+              >
+                Diário
+              </button>
+              <button
+                type="button"
+                data-modelo-rateio="por_km"
+                onclick="selecionarModeloRateio('por_km')"
+                class="chip-plataforma-inativo border py-2 px-2 rounded-xl text-xs font-bold transition-all"
+              >
+                Por KM
+              </button>
+              <button
+                type="button"
+                data-modelo-rateio="por_hora"
+                onclick="selecionarModeloRateio('por_hora')"
+                class="chip-plataforma-inativo border py-2 px-2 rounded-xl text-xs font-bold transition-all"
+              >
+                Por Hora
+              </button>
+            </div>
+          </div>
+
+          <!-- Config: Rateio Diário -->
+          <div id="rateio-config-diario" class="bg-white/10 rounded-2xl p-3">
             <div class="flex items-center justify-between text-xs mb-2">
               <label for="custos-dias-slider" class="font-semibold text-white/90">
                 Dias trabalhados no mês
@@ -660,14 +849,46 @@
             </div>
           </div>
 
-          <button
-            type="button"
-            onclick="aplicarCustoFixoNaCalculadora()"
-            class="btn-destaque w-full py-3 rounded-2xl text-sm font-extrabold shadow-md flex items-center justify-center gap-2"
+          <!-- Config: Rateio Por KM -->
+          <div id="rateio-config-km" class="hidden bg-white/10 rounded-2xl p-3">
+            <label for="custos-km-mensal" class="block text-xs font-semibold text-white/90 mb-1.5">
+              Quilometragem mensal estimada (km/mês)
+            </label>
+            <input
+              type="text"
+              id="custos-km-mensal"
+              inputmode="decimal"
+              placeholder="Ex.: 5000"
+              class="input-tema w-full bg-white text-slate-900 rounded-xl px-3 py-2 text-sm font-bold"
+            />
+          </div>
+
+          <!-- Config: Rateio Por Hora -->
+          <div id="rateio-config-hora" class="hidden bg-white/10 rounded-2xl p-3">
+            <label for="custos-horas-mensais" class="block text-xs font-semibold text-white/90 mb-1.5">
+              Horas trabalhadas estimadas no mês (h/mês)
+            </label>
+            <input
+              type="text"
+              id="custos-horas-mensais"
+              inputmode="decimal"
+              placeholder="Ex.: 200"
+              class="input-tema w-full bg-white text-slate-900 rounded-xl px-3 py-2 text-sm font-bold"
+            />
+          </div>
+
+          <!-- Alerta de parâmetro faltante no rateio -->
+          <div
+            id="custos-rateio-alerta"
+            class="hidden bg-rose-500/20 border border-rose-300/40 rounded-xl p-2.5 text-[11px] text-rose-100"
           >
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            Aplicar na Calculadora
-          </button>
+            <span id="custos-rateio-alerta-texto"></span>
+          </div>
+
+          <!-- Sincronização automática (sem necessidade de botão manual) -->
+          <div class="bg-[#3CE393]/15 border border-[#3CE393]/30 rounded-2xl px-3 py-2 text-[11px] text-[#3CE393] font-semibold">
+            <span id="custos-impacto-simulador">Sincronizado automaticamente com o simulador.</span>
+          </div>
         </div>
 
         <!-- Formulário de Nova Despesa Fixa -->
@@ -698,11 +919,9 @@
                   Valor Mensal (R$)
                 </label>
                 <input
-                  type="number"
+                  type="text"
                   id="DespesaValor"
                   inputmode="decimal"
-                  step="0.01"
-                  min="0"
                   required
                   placeholder="Ex.: 280,00"
                   class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800 placeholder-slate-400"
@@ -736,7 +955,6 @@
           </form>
         </div>
 
-        <!-- Lista de Despesas Fixas -->
         <div class="flex items-center justify-between px-1">
           <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Despesas Cadastradas
@@ -759,12 +977,11 @@
            ================================================================= -->
       <section id="tela-veiculo" class="hidden space-y-4 animar-entrada" aria-label="Configuração do veículo e metas">
 
-        <!-- Resumo do Custo Operacional/km -->
         <div class="bg-tema-primario text-white rounded-3xl p-4 shadow-md">
           <div class="flex items-center justify-between gap-2">
             <div>
               <span class="text-[11px] uppercase tracking-wider text-white/70 font-semibold">
-                Custo Operacional por KM
+                Custo Operacional Calculado
               </span>
               <div id="config-resumo-custo-km" class="text-2xl font-extrabold text-[#3CE393]">
                 R$ 0,00/km
@@ -775,11 +992,29 @@
             </div>
           </div>
           <p id="config-resumo-detalhes" class="text-[11px] text-white/80 mt-2 pt-2 border-t border-white/10">
-            Combustível + Manutenção + Rateio Fixo
+            Combustível + Manutenção + Pneus + Rateio Fixo
           </p>
         </div>
 
-        <!-- Formulário de Parâmetros do Veículo e Metas -->
+        <!-- Fonte única de custos fixos (somente leitura com atalho) -->
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="block text-[11px] font-bold text-emerald-900">
+              Custo Fixo Sincronizado da Aba Custos
+            </span>
+            <p id="config-custo-fixo-sincronizado" class="text-[11px] text-emerald-800 mt-0.5">
+              Carregando rateio...
+            </p>
+          </div>
+          <button
+            type="button"
+            onclick="mostrarTela('custos')"
+            class="px-2.5 py-1.5 rounded-xl bg-white border border-emerald-300 text-[11px] font-bold text-[#0A2623] shrink-0"
+          >
+            Editar Custos
+          </button>
+        </div>
+
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
           <h2 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
             <i data-lucide="sliders-horizontal" class="w-4 h-4 text-[#0A2623]"></i>
@@ -807,11 +1042,9 @@
                   Combustível (R$/L)
                 </label>
                 <input
-                  type="number"
+                  type="text"
                   id="ConfigCombustivel"
                   inputmode="decimal"
-                  step="0.01"
-                  min="0.1"
                   required
                   class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
                 />
@@ -822,43 +1055,9 @@
                   Consumo Médio (km/L)
                 </label>
                 <input
-                  type="number"
+                  type="text"
                   id="ConfigConsumo"
                   inputmode="decimal"
-                  step="0.1"
-                  min="0.1"
-                  required
-                  class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
-                />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label for="ConfigCustoFixo" class="block text-xs font-semibold text-slate-600 mb-1">
-                  Custo Fixo Diário (R$)
-                </label>
-                <input
-                  type="number"
-                  id="ConfigCustoFixo"
-                  inputmode="decimal"
-                  step="0.01"
-                  min="0"
-                  required
-                  class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
-                />
-              </div>
-
-              <div>
-                <label for="ConfigMetaKmDia" class="block text-xs font-semibold text-slate-600 mb-1">
-                  Meta de km/dia
-                </label>
-                <input
-                  type="number"
-                  id="ConfigMetaKmDia"
-                  inputmode="decimal"
-                  step="1"
-                  min="1"
                   required
                   class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
                 />
@@ -866,18 +1065,44 @@
             </div>
 
             <div>
-              <label for="ConfigManutencaoKm" class="block text-xs font-semibold text-slate-600 mb-1">
-                Reserva Manutenção / Pneus (R$/km)
+              <label for="ConfigMetaKmDia" class="block text-xs font-semibold text-slate-600 mb-1">
+                Meta de km/dia (usada no rateio diário)
               </label>
               <input
-                type="number"
-                id="ConfigManutencaoKm"
+                type="text"
+                id="ConfigMetaKmDia"
                 inputmode="decimal"
-                step="0.01"
-                min="0"
                 required
                 class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
               />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="ConfigManutencaoKm" class="block text-xs font-semibold text-slate-600 mb-1">
+                  Manutenção / Desgaste (R$/km)
+                </label>
+                <input
+                  type="text"
+                  id="ConfigManutencaoKm"
+                  inputmode="decimal"
+                  required
+                  class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+                />
+              </div>
+
+              <div>
+                <label for="ConfigPneusKm" class="block text-xs font-semibold text-slate-600 mb-1">
+                  Reserva Pneus (R$/km)
+                </label>
+                <input
+                  type="text"
+                  id="ConfigPneusKm"
+                  inputmode="decimal"
+                  required
+                  class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+                />
+              </div>
             </div>
 
             <div class="pt-2 border-t border-slate-100">
@@ -891,11 +1116,9 @@
                     Mínimo por km (R$/km)
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     id="ConfigMetaLucroKm"
                     inputmode="decimal"
-                    step="0.05"
-                    min="0.1"
                     required
                     class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
                   />
@@ -906,11 +1129,9 @@
                     Mínimo por hora (R$/h)
                   </label>
                   <input
-                    type="number"
+                    type="text"
                     id="ConfigMetaLucroHora"
                     inputmode="decimal"
-                    step="0.5"
-                    min="1"
                     required
                     class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
                   />
@@ -931,10 +1152,9 @@
       </section>
 
       <!-- =================================================================
-           === TELA 5: PERFIL DO USUÁRIO ===
+           === TELA 5: PERFIL LOCAL, BACKUP E RESTAURAÇÃO ===
            ================================================================= -->
-      <section id="tela-perfil" class="hidden animar-entrada space-y-4" aria-label="Perfil do usuário">
-        <!-- Cartão de resumo do perfil -->
+      <section id="tela-perfil" class="hidden animar-entrada space-y-4" aria-label="Perfil local e backup">
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 text-center">
           <img
             id="perfil-foto"
@@ -953,16 +1173,62 @@
             </span>
             <span class="inline-flex items-center gap-1 text-[#0A2623] font-bold">
               <i data-lucide="route" class="w-3.5 h-3.5 text-[#16A34A]"></i>
-              <span id="perfil-total-corridas">0 corridas simuladas</span>
+              <span id="perfil-total-corridas">0 reg.</span>
             </span>
           </div>
+        </div>
+
+        <!-- Cartão de Backup Completo e Restauração -->
+        <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4 text-[#0A2623]"></i>
+              Backup Local e Restauração
+            </h3>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+              Salvo neste aparelho
+            </span>
+          </div>
+
+          <p id="perfil-ultimo-backup" class="text-xs text-slate-500">
+            Nenhum backup exportado neste perfil ainda.
+          </p>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onclick="exportarBackupJSON()"
+              class="btn-tema py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5 text-[#3CE393]"></i>
+              Exportar JSON
+            </button>
+
+            <label
+              for="input-restaurar-backup"
+              class="cursor-pointer py-2.5 px-3 rounded-xl text-xs font-bold text-[#0A2623] bg-slate-100 hover:bg-slate-200 border border-slate-200 flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+              Restaurar JSON
+            </label>
+            <input
+              type="file"
+              id="input-restaurar-backup"
+              accept="application/json,.json"
+              class="hidden"
+            />
+          </div>
+
+          <p class="text-[11px] text-slate-400 leading-snug">
+            O backup inclui veículo, metas, taxas por plataforma, despesas fixas, modelo de rateio, histórico e preferências. Limpar os dados do navegador apaga o armazenamento local.
+          </p>
         </div>
 
         <!-- Formulário de Edição de Perfil -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80">
           <h3 class="text-sm font-bold text-slate-800 mb-4 flex items-center gap-2">
             <i data-lucide="user-pen" class="w-4 h-4 text-[#0A2623]"></i>
-            Editar Meus Dados
+            Editar Perfil Local
           </h3>
 
           <form id="form-perfil" class="space-y-3.5" novalidate>
@@ -987,7 +1253,7 @@
                 type="text"
                 id="PerfilBio"
                 maxlength="120"
-                placeholder="Ex.: São Paulo • Uber e 99"
+                placeholder="Ex.: Macapá • Uber e 99"
                 class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-800"
               />
             </div>
@@ -1014,14 +1280,13 @@
           </form>
         </div>
 
-        <!-- Botão de Logout -->
         <button
           type="button"
           onclick="fazerLogout()"
           class="w-full py-3 rounded-2xl text-sm font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors flex items-center justify-center gap-2"
         >
           <i data-lucide="log-out" class="w-4 h-4"></i>
-          Sair da Conta
+          Trocar / Sair do Perfil
         </button>
       </section>
 
@@ -1089,6 +1354,237 @@
     </div>
 
     <!-- =====================================================================
+         === MODAL: CONCLUIR CORRIDA COM DADOS REAIS ===
+         ===================================================================== -->
+    <div
+      id="modal-concluir-corrida"
+      class="hidden fixed inset-0 z-50 bg-slate-900/60 items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-concluir"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl animar-modal space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 id="titulo-modal-concluir" class="text-base font-extrabold text-[#0A2623]">
+            Concluir Viagem Realizada
+          </h3>
+          <button
+            type="button"
+            onclick="fecharModalConcluirCorrida()"
+            class="text-xs font-bold text-slate-400 hover:text-slate-700"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <p class="text-xs text-slate-500">
+          Confirme os valores reais obtidos ao finalizar a corrida para atualizar seu fechamento financeiro.
+        </p>
+
+        <form id="form-concluir-corrida" class="space-y-3" novalidate>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="ConcluirValorRecebido" class="block text-[11px] font-bold text-slate-600 mb-1">
+                Valor Bruto / Recebido (R$)
+              </label>
+              <input
+                type="text"
+                id="ConcluirValorRecebido"
+                inputmode="decimal"
+                required
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold"
+              />
+            </div>
+
+            <div>
+              <label for="ConcluirTaxaDescontada" class="block text-[11px] font-bold text-slate-600 mb-1">
+                Taxa Descontada (R$ • 0 se líquido)
+              </label>
+              <input
+                type="text"
+                id="ConcluirTaxaDescontada"
+                inputmode="decimal"
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold"
+              />
+            </div>
+
+            <div>
+              <label for="ConcluirDistancia" class="block text-[11px] font-bold text-slate-600 mb-1">
+                Distância Real (km)
+              </label>
+              <input
+                type="text"
+                id="ConcluirDistancia"
+                inputmode="decimal"
+                required
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold"
+              />
+            </div>
+
+            <div>
+              <label for="ConcluirTempo" class="block text-[11px] font-bold text-slate-600 mb-1">
+                Tempo Real (min)
+              </label>
+              <input
+                type="text"
+                id="ConcluirTempo"
+                inputmode="decimal"
+                required
+                class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="ConcluirObservacoes" class="block text-[11px] font-bold text-slate-600 mb-1">
+              Observações (opcional)
+            </label>
+            <input
+              type="text"
+              id="ConcluirObservacoes"
+              maxlength="140"
+              placeholder="Ex.: Desvio no trânsito, gorjeta em dinheiro"
+              class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div
+            id="concluir-preview"
+            class="rounded-2xl p-2.5 text-[11px] bg-slate-50 border border-slate-200 text-slate-700"
+          ></div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onclick="fecharModalConcluirCorrida()"
+              class="py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700"
+            >
+              Voltar
+            </button>
+            <button
+              type="submit"
+              class="btn-destaque py-2.5 rounded-xl text-xs font-extrabold"
+            >
+              Confirmar Conclusão
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         === MODAL: CANCELAR CORRIDA ACEITA ===
+         ===================================================================== -->
+    <div
+      id="modal-cancelar-corrida"
+      class="hidden fixed inset-0 z-50 bg-slate-900/60 items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-cancelar"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl animar-modal space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h3 id="titulo-modal-cancelar" class="text-base font-extrabold text-[#0A2623]">
+            Cancelar Corrida Aceita
+          </h3>
+          <button
+            type="button"
+            onclick="fecharModalCancelarCorrida()"
+            class="text-xs font-bold text-slate-400 hover:text-slate-700"
+          >
+            Fechar
+          </button>
+        </div>
+
+        <form id="form-cancelar-corrida" class="space-y-3" novalidate>
+          <div>
+            <label for="CancelarCusto" class="block text-[11px] font-bold text-slate-600 mb-1">
+              Custo eventual de cancelamento / deslocamento (R$)
+            </label>
+            <input
+              type="text"
+              id="CancelarCusto"
+              inputmode="decimal"
+              value="0"
+              class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold"
+            />
+          </div>
+
+          <div>
+            <label for="CancelarMotivo" class="block text-[11px] font-bold text-slate-600 mb-1">
+              Motivo (opcional)
+            </label>
+            <input
+              type="text"
+              id="CancelarMotivo"
+              maxlength="120"
+              placeholder="Ex.: Passageiro cancelou antes do embarque"
+              class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onclick="fecharModalCancelarCorrida()"
+              class="py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700"
+            >
+              Voltar
+            </button>
+            <button
+              type="submit"
+              class="py-2.5 rounded-xl text-xs font-extrabold bg-rose-600 text-white"
+            >
+              Confirmar Cancelamento
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- =====================================================================
+         === MODAL: CONFIRMAR RESTAURAÇÃO DE BACKUP ===
+         ===================================================================== -->
+    <div
+      id="modal-restaurar-backup"
+      class="hidden fixed inset-0 z-50 bg-slate-900/60 items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-backup"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl animar-modal space-y-3.5">
+        <h3 id="titulo-modal-backup" class="text-base font-extrabold text-[#0A2623]">
+          Confirmar Restauração de Backup
+        </h3>
+
+        <p class="text-xs text-slate-600">
+          Os seguintes dados serão restaurados no perfil atual (substituindo as configurações e o histórico locais deste perfil):
+        </p>
+
+        <ul id="backup-resumo-importacao" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-xs text-slate-700 space-y-1"></ul>
+
+        <div id="backup-avisos-importacao" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-2.5 text-[11px] text-amber-800"></div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            onclick="fecharModalRestaurarBackup()"
+            class="py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onclick="confirmarRestauracaoBackup()"
+            class="btn-destaque py-2.5 rounded-xl text-xs font-extrabold"
+          >
+            Restaurar Dados
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =====================================================================
          === SNACKBAR / TOAST (NOTIFICAÇÃO FLUTUANTE) ===
          ===================================================================== -->
     <div
@@ -1106,9 +1602,9 @@
   <!-- Módulos JavaScript Vanilla ES6+ -->
   <script src="./storage.js"></script>
   <script src="./auth.js"></script>
+  <script src="./expenses.js"></script>
   <script src="./calculator.js"></script>
   <script src="./dashboard.js"></script>
-  <script src="./expenses.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
