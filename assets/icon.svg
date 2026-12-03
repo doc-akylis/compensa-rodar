@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Logo Compensa Rodar?">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A2623" />
+      <stop offset="100%" stop-color="#051715" />
+    </linearGradient>
+    <linearGradient id="mintGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3CE393" />
+      <stop offset="100%" stop-color="#16A34A" />
+    </linearGradient>
+  </defs>
+
+  <!-- Fundo arredondado estilo ícone PWA -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+
+  <!-- Brilho sutil -->
+  <circle cx="400" cy="112" r="96" fill="#3CE393" fill-opacity="0.08" />
+  <circle cx="104" cy="408" r="110" fill="#3CE393" fill-opacity="0.06" />
+
+  <!-- Arco do velocímetro / rota -->
+  <path
+    d="M 116 320 A 152 152 0 1 1 396 320"
+    fill="none"
+    stroke="#3CE393"
+    stroke-opacity="0.28"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+  <path
+    d="M 116 320 A 152 152 0 0 1 348 134"
+    fill="none"
+    stroke="url(#mintGrad)"
+    stroke-width="26"
+    stroke-linecap="round"
+  />
+
+  <!-- Estrada estilizada em perspectiva na base -->
+  <path
+    d="M 176 388 L 222 288 L 290 288 L 336 388 Z"
+    fill="#FFFFFF"
+    fill-opacity="0.14"
+  />
+  <rect x="249" y="302" width="14" height="24" rx="7" fill="#3CE393" />
+  <rect x="249" y="340" width="14" height="34" rx="7" fill="#3CE393" />
+
+  <!-- Selo central com Check de viabilidade -->
+  <circle cx="256" cy="222" r="56" fill="#3CE393" />
+  <path
+    d="M 228 222 L 248 242 L 286 202"
+    fill="none"
+    stroke="#0A2623"
+    stroke-width="16"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

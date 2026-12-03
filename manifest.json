@@ -1,0 +1,20 @@
+{
+  "name": "Compensa Rodar? — Calculadora para Motoristas",
+  "short_name": "Compensa Rodar?",
+  "description": "Calculadora de viabilidade de corridas e gestão financeira em tempo real para motoristas de Uber, 99, InDrive e Particular.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F7F6",
+  "theme_color": "#0A2623",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

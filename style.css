@@ -1,0 +1,220 @@
+/* ==========================================================================
+   STYLE.CSS — TEMA GLOBAL E ANIMAÇÕES DO APLICATIVO "COMPENSA RODAR?"
+   ========================================================================== */
+
+:root {
+  --cor-primaria: #0A2623;        /* Verde petróleo escuro (AppBar e fundos de destaque) */
+  --cor-primaria-escura: #061A18; /* Tom mais profundo ao passar o mouse / tocar */
+  --cor-destaque: #3CE393;        /* Verde menta vibrante (ação principal e destaques) */
+  --cor-destaque-escuro: #28C87A; /* Hover do verde menta */
+  --cor-secundaria: #16A34A;      /* Verde sucesso / lucro */
+  --cor-alerta: #D97706;          /* Âmbar razoável */
+  --cor-perigo: #DC2626;          /* Vermelho não compensa */
+  --cor-fundo: #F4F7F6;           /* Fundo claro */
+  --cor-card: #FFFFFF;            /* Fundo dos cards */
+}
+
+/* Ajuste base para rolagem suave e aparência nativa no celular */
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #DCE5E3;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Container que simula o celular no desktop e ocupa 100% no mobile */
+.app-container {
+  background-color: var(--cor-fundo);
+}
+
+/* ==========================================================================
+   CLASSES UTILITÁRIAS DO TEMA GLOBAL
+   ========================================================================== */
+
+.bg-tema-primario {
+  background-color: var(--cor-primaria);
+}
+
+.text-tema-primario {
+  color: var(--cor-primaria);
+}
+
+.border-tema-primario {
+  border-color: var(--cor-primaria);
+}
+
+.text-tema-secundario {
+  color: var(--cor-secundaria);
+}
+
+.bg-tema-secundario {
+  background-color: var(--cor-secundaria);
+}
+
+.bg-tema-destaque {
+  background-color: var(--cor-destaque);
+  color: var(--cor-primaria);
+}
+
+.text-tema-destaque {
+  color: var(--cor-destaque);
+}
+
+/* Botão principal com a cor da marca e efeito de toque */
+.btn-tema {
+  background-color: var(--cor-primaria);
+  color: #FFFFFF;
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.btn-tema:hover {
+  background-color: var(--cor-primaria-escura);
+}
+
+.btn-tema:active {
+  transform: scale(0.98);
+}
+
+/* Botão de ação principal em Verde Menta vibrante */
+.btn-destaque {
+  background-color: var(--cor-destaque);
+  color: var(--cor-primaria);
+  transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.btn-destaque:hover {
+  background-color: var(--cor-destaque-escuro);
+}
+
+.btn-destaque:active {
+  transform: scale(0.98);
+}
+
+/* Foco nos inputs com a cor da marca */
+.input-tema:focus {
+  outline: none;
+  border-color: var(--cor-primaria);
+  box-shadow: 0 0 0 3px rgba(60, 227, 147, 0.28);
+}
+
+/* Estado ativo da Barra de Navegação Inferior (Bottom NavBar) */
+.nav-ativa {
+  color: var(--cor-primaria);
+  font-weight: 700;
+}
+
+.nav-ativa i,
+.nav-ativa svg {
+  color: var(--cor-primaria);
+}
+
+.nav-inativa {
+  color: #64748B;
+  font-weight: 500;
+}
+
+/* Chips de seleção de plataforma e filtros */
+.chip-plataforma-ativo {
+  background-color: var(--cor-primaria);
+  color: var(--cor-destaque);
+  border-color: var(--cor-primaria);
+  box-shadow: 0 4px 12px rgba(10, 38, 35, 0.18);
+}
+
+.chip-plataforma-inativo {
+  background-color: #FFFFFF;
+  color: #475569;
+  border-color: #E2E8F0;
+}
+
+.chip-plataforma-inativo:hover {
+  border-color: #CBD5E1;
+  background-color: #F8FAFC;
+}
+
+/* Slider customizado para dias trabalhados */
+input[type="range"].slider-tema {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: #DCE5E3;
+  outline: none;
+}
+
+input[type="range"].slider-tema::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cor-primaria);
+  border: 3px solid var(--cor-destaque);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(10, 38, 35, 0.28);
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].slider-tema::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+input[type="range"].slider-tema::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cor-primaria);
+  border: 3px solid var(--cor-destaque);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(10, 38, 35, 0.28);
+}
+
+/* ==========================================================================
+   ANIMAÇÕES SUAVES (Cards, Modal e SnackBar)
+   ========================================================================== */
+
+@keyframes surgirDeBaixo {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes surgirModal {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animar-entrada {
+  animation: surgirDeBaixo 0.24s ease-out forwards;
+}
+
+.animar-modal {
+  animation: surgirModal 0.22s ease-out forwards;
+}
+
+/* SnackBar / Toast flutuante */
+.snackbar-oculto {
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  pointer-events: none;
+}
+
+.snackbar-visivel {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
