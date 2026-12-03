@@ -1062,6 +1062,355 @@ function limparCamposSimulador() {
   atualizarSimulacao();
 }
 
+/* ==========================================================================
+   INTEGRAÇÃO POR DEEP LINK (ANDROID COMPANION / OCR)
+   ========================================================================== */
+
+const PLATAFORMAS_SUPORTADAS_OFERTA = ['Uber', '99', 'InDrive', 'Particular'];
+const PENDENCIAS_OFERTA_SUPORTADAS = ['valor', 'distancia', 'tempo', 'plataforma'];
+
+/**
+ * Formata número positivo para preenchimento nos campos textuais do simulador.
+ * @param {number | null | undefined} valor
+ * @returns {string}
+ */
+function formatarNumeroInputSimulador(valor) {
+  if (valor === null || valor === undefined || !Number.isFinite(valor)) return '';
+  return String(Number(valor.toFixed(2))).replace('.', ',');
+}
+
+/**
+ * Normaliza nome de plataforma informado via deep link contra a lista oficial.
+ * @param {string | null | undefined} nome
+ * @returns {{ plataforma: string, reconhecida: boolean }}
+ */
+function normalizarPlataformaOferta(nome) {
+  const bruto = typeof nome === 'string' ? nome.trim().toLowerCase() : '';
+  if (!bruto) {
+    return { plataforma: 'Uber', reconhecida: false };
+  }
+  const encontrada = PLATAFORMAS_SUPORTADAS_OFERTA.find((p) => p.toLowerCase() === bruto);
+  if (encontrada) {
+    return { plataforma: encontrada, reconhecida: true };
+  }
+  return { plataforma: 'Uber', reconhecida: false };
+}
+
+/**
+ * Interpreta e valida estritamente parâmetros de oferta recebidos via URL (?oferta= ou query direta).
+ * Não inventa distância/tempo ausentes e não grava nada no histórico.
+ * @param {string} searchString
+ * @returns {Object}
+ */
+function interpretarParametrosOfertaURL(searchString) {
+  const respostaVazia = {
+    presente: false,
+    valido: false,
+    origem: '',
+    conferido: false,
+    oferta: null,
+    pendencias: [],
+    observacoes: [],
+    avisos: []
+  };
+
+  if (!searchString || typeof searchString !== 'string') {
+    return respostaVazia;
+  }
+
+  const queryLimpa = searchString.trim().startsWith('?')
+    ? searchString.trim()
+    : `?${searchString.trim()}`;
+  if (queryLimpa === '?') {
+    return respostaVazia;
+  }
+
+  let params;
+  try {
+    params = new URL(`https://compensa.local/${queryLimpa}`).searchParams;
+  } catch (_) {
+    return {
+      ...respostaVazia,
+      presente: true,
+      avisos: ['Parâmetros de URL inválidos para oferta recebida.']
+    };
+  }
+
+  const chavesDiretas = [
+    'valor',
+    'kmEmbarque',
+    'kmViagem',
+    'distancia',
+    'distanciaTotal',
+    'tempoEmbarque',
+    'tempoEmbarqueMin',
+    'tempoViagem',
+    'tempoViagemMin',
+    'tempo',
+    'tempoTotalMin',
+    'plataforma'
+  ];
+  const rawOferta = params.get('oferta');
+  const temChaveDireta = chavesDiretas.some((k) => params.has(k));
+
+  if (rawOferta === null && !temChaveDireta) {
+    return respostaVazia;
+  }
+
+  let brutoObj = null;
+  if (rawOferta !== null) {
+    if (rawOferta.length > 2048) {
+      return {
+        ...respostaVazia,
+        presente: true,
+        avisos: ['Parâmetro oferta excede o tamanho máximo permitido (2048 caracteres).']
+      };
+    }
+    try {
+      const parsed = JSON.parse(rawOferta);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return {
+          ...respostaVazia,
+          presente: true,
+          avisos: ['Estrutura da oferta recebida é inválida.']
+        };
+      }
+      brutoObj = parsed;
+    } catch (_) {
+      return {
+        ...respostaVazia,
+        presente: true,
+        avisos: ['JSON da oferta recebida está malformado.']
+      };
+    }
+  } else {
+    brutoObj = {
+      origem: params.get('origem') || 'android_ocr',
+      conferido: params.get('conferido') === 'true' || params.get('conferido') === '1',
+      plataforma: params.get('plataforma'),
+      valor: params.get('valor'),
+      kmEmbarque: params.get('kmEmbarque'),
+      kmViagem: params.get('kmViagem') ?? params.get('distancia') ?? params.get('distanciaTotal'),
+      tempoEmbarqueMin: params.get('tempoEmbarqueMin') ?? params.get('tempoEmbarque'),
+      tempoViagemMin:
+        params.get('tempoViagemMin') ??
+        params.get('tempoViagem') ??
+        params.get('tempo') ??
+        params.get('tempoTotalMin')
+    };
+  }
+
+  const avisos = [];
+  const parseOpcional = (raw, nomeCampo, maxLimite) => {
+    if (raw === undefined || raw === null || String(raw).trim() === '') {
+      return { ok: true, valor: null };
+    }
+    const p = lerNumeroEstrito(raw);
+    if (!p.valido || p.valor === null || !Number.isFinite(p.valor)) {
+      avisos.push(`${nomeCampo} inválido no link recebido.`);
+      return { ok: false, valor: null };
+    }
+    if (p.valor < 0 || p.valor > maxLimite) {
+      avisos.push(`${nomeCampo} fora da faixa permitida (0 a ${maxLimite}).`);
+      return { ok: false, valor: null };
+    }
+    return { ok: true, valor: p.valor };
+  };
+
+  const pValor = parseOpcional(brutoObj.valor, 'Valor', 100000);
+  if (pValor.ok && (pValor.valor === null || pValor.valor <= 0)) {
+    avisos.push('O valor da oferta deve ser maior que zero.');
+  }
+
+  const pKmEmb = parseOpcional(brutoObj.kmEmbarque, 'Distância de embarque', 10000);
+  const rawKmViag =
+    brutoObj.kmViagem !== undefined
+      ? brutoObj.kmViagem
+      : brutoObj.distancia !== undefined
+      ? brutoObj.distancia
+      : brutoObj.distanciaTotal;
+  const pKmViag = parseOpcional(rawKmViag, 'Distância da viagem', 10000);
+
+  const pTmpEmb = parseOpcional(
+    brutoObj.tempoEmbarqueMin !== undefined ? brutoObj.tempoEmbarqueMin : brutoObj.tempoEmbarque,
+    'Tempo de embarque',
+    10000
+  );
+  const rawTmpViag =
+    brutoObj.tempoViagemMin !== undefined
+      ? brutoObj.tempoViagemMin
+      : brutoObj.tempoViagem !== undefined
+      ? brutoObj.tempoViagem
+      : brutoObj.tempo !== undefined
+      ? brutoObj.tempo
+      : brutoObj.tempoTotalMin;
+  const pTmpViag = parseOpcional(rawTmpViag, 'Tempo da viagem', 10000);
+
+  const valorValido = pValor.ok && pValor.valor !== null && pValor.valor > 0;
+  const tudoValido = valorValido && pKmEmb.ok && pKmViag.ok && pTmpEmb.ok && pTmpViag.ok;
+
+  if (!tudoValido) {
+    return {
+      presente: true,
+      valido: false,
+      origem: typeof brutoObj.origem === 'string' ? brutoObj.origem.slice(0, 40) : '',
+      conferido: Boolean(brutoObj.conferido),
+      oferta: null,
+      pendencias: [],
+      observacoes: [],
+      avisos
+    };
+  }
+
+  const { plataforma, reconhecida } = normalizarPlataformaOferta(brutoObj.plataforma);
+  if (!reconhecida && brutoObj.plataforma) {
+    avisos.push('Plataforma não reconhecida; selecionada Uber para conferência.');
+  }
+
+  const pendencias = Array.isArray(brutoObj.pendencias)
+    ? brutoObj.pendencias
+        .map((x) => String(x || '').trim().toLowerCase())
+        .filter((x) => PENDENCIAS_OFERTA_SUPORTADAS.includes(x))
+    : [];
+
+  if (pKmEmb.valor === null && pKmViag.valor === null && !pendencias.includes('distancia')) {
+    pendencias.push('distancia');
+  }
+  if (pTmpEmb.valor === null && pTmpViag.valor === null && !pendencias.includes('tempo')) {
+    pendencias.push('tempo');
+  }
+
+  const observacoes = Array.isArray(brutoObj.observacoes)
+    ? brutoObj.observacoes
+        .map((x) => String(x || '').trim().slice(0, 60))
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
+
+  return {
+    presente: true,
+    valido: true,
+    origem: typeof brutoObj.origem === 'string' && brutoObj.origem.trim()
+      ? brutoObj.origem.trim().slice(0, 40)
+      : 'android_ocr',
+    conferido: Boolean(brutoObj.conferido),
+    oferta: {
+      plataforma,
+      valor: Number(pValor.valor.toFixed(2)),
+      kmEmbarque: pKmEmb.valor !== null ? Number(pKmEmb.valor.toFixed(2)) : null,
+      kmViagem: pKmViag.valor !== null ? Number(pKmViag.valor.toFixed(2)) : null,
+      tempoEmbarqueMin: pTmpEmb.valor !== null ? Math.round(pTmpEmb.valor) : null,
+      tempoViagemMin: pTmpViag.valor !== null ? Math.round(pTmpViag.valor) : null
+    },
+    pendencias,
+    observacoes,
+    avisos
+  };
+}
+
+/**
+ * Oculta o banner informativo de oferta importada via OCR.
+ */
+function ocultarBannerOfertaOCR() {
+  const banner = document.getElementById('banner-oferta-ocr');
+  if (banner) {
+    banner.classList.add('hidden');
+  }
+}
+
+/**
+ * Aplica uma oferta validada e conferida pelo motorista nos campos do simulador existente,
+ * disparando exclusivamente o motor financeiro oficial sem gravar corridas automaticamente.
+ * @param {Object} dadosValidados
+ * @returns {boolean}
+ */
+function aplicarOfertaRecebidaNoSimulador(dadosValidados) {
+  if (!dadosValidados || !dadosValidados.presente) return false;
+
+  const banner = document.getElementById('banner-oferta-ocr');
+  const titulo = document.getElementById('banner-oferta-ocr-titulo');
+  const texto = document.getElementById('banner-oferta-ocr-texto');
+  const boxAvisos = document.getElementById('banner-oferta-ocr-avisos');
+
+  if (!dadosValidados.valido || !dadosValidados.oferta) {
+    if (banner && titulo && texto) {
+      banner.className = 'bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950';
+      titulo.textContent = 'Oferta recebida com dados incompletos ou inválidos';
+      texto.textContent =
+        (dadosValidados.avisos && dadosValidados.avisos[0]) ||
+        'Preencha os campos manualmente no simulador abaixo.';
+      if (boxAvisos) boxAvisos.textContent = '';
+    }
+    return false;
+  }
+
+  const o = dadosValidados.oferta;
+  selecionarPlataforma(o.plataforma);
+
+  const preencher = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+
+  preencher('sim-valor', formatarNumeroInputSimulador(o.valor));
+  preencher('sim-km-embarque', formatarNumeroInputSimulador(o.kmEmbarque));
+  preencher('sim-km-viagem', formatarNumeroInputSimulador(o.kmViagem));
+  preencher('sim-km-adicional', '');
+  preencher('sim-tempo-embarque', formatarNumeroInputSimulador(o.tempoEmbarqueMin));
+  preencher('sim-tempo-viagem', formatarNumeroInputSimulador(o.tempoViagemMin));
+  preencher('sim-tempo-adicional', '');
+
+  atualizarSimulacao();
+
+  if (banner && titulo && texto) {
+    banner.className = 'bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-950';
+    titulo.textContent = dadosValidados.conferido
+      ? 'Oferta importada via captura Android (OCR conferido)'
+      : 'Oferta importada para conferência no simulador';
+    texto.textContent =
+      'Os valores vieram de reconhecimento automático de tela e foram conferidos antes do cálculo oficial. Nenhuma corrida foi salva automaticamente.';
+
+    const notas = [];
+    if (dadosValidados.pendencias && dadosValidados.pendencias.length > 0) {
+      const mapa = {
+        valor: 'valor',
+        distancia: 'distância',
+        tempo: 'tempo',
+        plataforma: 'plataforma'
+      };
+      notas.push(
+        `Complete/revise no simulador: ${dadosValidados.pendencias.map((p) => mapa[p] || p).join(', ')}.`
+      );
+    }
+    if (dadosValidados.observacoes && dadosValidados.observacoes.length > 0) {
+      notas.push(dadosValidados.observacoes.join(' • '));
+    }
+    if (dadosValidados.avisos && dadosValidados.avisos.length > 0) {
+      notas.push(dadosValidados.avisos.join(' '));
+    }
+
+    if (boxAvisos) {
+      boxAvisos.textContent = notas.join(' ');
+      boxAvisos.classList.toggle('hidden', notas.length === 0);
+    }
+  }
+
+  if (
+    typeof window !== 'undefined' &&
+    window.history &&
+    typeof window.history.replaceState === 'function' &&
+    window.location
+  ) {
+    try {
+      window.history.replaceState({}, '', window.location.pathname || './');
+    } catch (_) {
+      // Ignora restrições de ambiente em testes
+    }
+  }
+
+  return true;
+}
+
 /**
  * Conecta os eventos de entrada em tempo real do Simulador e taxas de plataforma.
  */
@@ -1128,6 +1477,9 @@ if (typeof module !== 'undefined' && module.exports) {
     renderizarResultadoSimulador,
     registrarDecisaoCorrida,
     limparCamposSimulador,
-    inicializarSimulador
+    inicializarSimulador,
+    interpretarParametrosOfertaURL,
+    aplicarOfertaRecebidaNoSimulador,
+    ocultarBannerOfertaOCR
   };
 }

@@ -122,6 +122,7 @@ function criarAmbienteApp(storagePersonalizado) {
     'auth.js',
     'expenses.js',
     'calculator.js',
+    'analytics.js',
     'dashboard.js'
   ];
 

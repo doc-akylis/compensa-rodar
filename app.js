@@ -4,6 +4,7 @@
 
 let temporizadorSnackBar = null;
 let backupPendenteRestauracao = null;
+let ofertaPendenteDeepLink = null;
 
 /* ==========================================================================
    NOTIFICAÇÃO FLUTUANTE (SNACKBAR / TOAST)
@@ -180,8 +181,8 @@ function atualizarResumoCustoKmConfig(config) {
     elTotal.textContent = !custos.valido
       ? 'Pendente'
       : custos.modeloRateio === 'por_hora'
-      ? `${formatarMoeda(custos.totalKm)}/km + ${formatarMoeda(custos.fixoHora)}/h`
-      : `${formatarMoeda(custos.totalKm)}/km`;
+        ? `${formatarMoeda(custos.totalKm)}/km + ${formatarMoeda(custos.fixoHora)}/h`
+        : `${formatarMoeda(custos.totalKm)}/km`;
   }
   if (elDetalhes) {
     const parteFixa =
@@ -279,6 +280,9 @@ function salvarFormularioVeiculo(evento) {
   }
   atualizarResumoCustoKmConfig(novaConfig);
   atualizarSimulacao();
+  if (typeof renderizarDashboard === 'function') {
+    renderizarDashboard();
+  }
 
   mostrarSnackBar('Configurações do veículo e metas salvas localmente!');
 }
@@ -445,6 +449,43 @@ function confirmarRestauracaoBackup() {
    ========================================================================== */
 
 /**
+ * Lê e valida parâmetros de oferta (?oferta=...) na URL inicial para preencher o simulador
+ * assim que houver perfil ativo, sem criar cálculos paralelos nem salvar corrida automaticamente.
+ */
+function capturarOfertaDeepLinkInicial() {
+  if (
+    typeof window === 'undefined' ||
+    !window.location ||
+    !window.location.search ||
+    typeof interpretarParametrosOfertaURL !== 'function'
+  ) {
+    return null;
+  }
+  const interpretada = interpretarParametrosOfertaURL(window.location.search);
+  if (interpretada && interpretada.presente) {
+    ofertaPendenteDeepLink = interpretada;
+    return interpretada;
+  }
+  return null;
+}
+
+/**
+ * Consome uma oferta pendente vinda de deep link e aplica no simulador ativo.
+ */
+function consumirOfertaPendenteDeepLink() {
+  if (!ofertaPendenteDeepLink) return false;
+  const pendente = ofertaPendenteDeepLink;
+  ofertaPendenteDeepLink = null;
+  mostrarTela('simulador');
+  if (typeof aplicarOfertaRecebidaNoSimulador === 'function') {
+    const ok = aplicarOfertaRecebidaNoSimulador(pendente);
+    atualizarIcones();
+    return ok;
+  }
+  return false;
+}
+
+/**
  * Atualiza os ícones SVG locais sem depender de rede.
  */
 function atualizarIcones() {
@@ -517,6 +558,18 @@ document.addEventListener('DOMContentLoaded', () => {
     inputBackup.addEventListener('change', selecionarArquivoBackup);
   }
 
+  const formMetas = document.getElementById('form-metas-financeiras');
+  if (formMetas && typeof salvarFormularioMetas === 'function') {
+    formMetas.addEventListener('submit', salvarFormularioMetas);
+  }
+
+  ['filtro-data-inicio', 'filtro-data-fim'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && typeof atualizarPeriodoPersonalizado === 'function') {
+      el.addEventListener('change', atualizarPeriodoPersonalizado);
+    }
+  });
+
   window.addEventListener('online', atualizarIndicadorOffline);
   window.addEventListener('offline', atualizarIndicadorOffline);
   atualizarIndicadorOffline();
@@ -526,6 +579,7 @@ document.addEventListener('DOMContentLoaded', () => {
   renderizarDashboard();
   inicializarDespesas();
   preencherFormularioVeiculo();
+  capturarOfertaDeepLinkInicial();
   if (typeof inicializarAuth === 'function') {
     inicializarAuth();
   }
@@ -533,6 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     verificarAutenticacao();
   } else {
     mostrarTela('simulador');
+    consumirOfertaPendenteDeepLink();
   }
   registrarServiceWorker();
 });

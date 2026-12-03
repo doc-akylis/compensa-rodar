@@ -29,6 +29,7 @@ const CHAVE_HISTORICO_CORRIDAS = 'compensa_rodar_historico_corridas';
 const CHAVE_DESPESAS_FIXAS = 'compensa_rodar_despesas_fixas';
 const CHAVE_DIAS_TRABALHADOS = 'compensa_rodar_dias_trabalhados';
 const CHAVE_PREFERENCIAS = 'compensa_rodar_preferencias';
+const CHAVE_METAS_FINANCEIRAS = 'compensa_rodar_metas_financeiras';
 const CHAVE_LEGADO_GLOBAL_MIGRADO = 'compensa_rodar_legado_global_migrado';
 
 const CONFIG_VEICULO_PADRAO = {
@@ -62,6 +63,12 @@ const PREFERENCIAS_PADRAO = {
   versaoSchema: VERSAO_SCHEMA_ATUAL,
   plataformaPadrao: 'Uber',
   ultimoBackupISO: null
+};
+
+const METAS_FINANCEIRAS_PADRAO = {
+  versaoSchema: VERSAO_SCHEMA_ATUAL,
+  metaDiariaFaturamento: { ativa: true, valor: 250.0 },
+  metaDiariaLucro: { ativa: true, valor: 150.0 }
 };
 
 const DESPESAS_FIXAS_PADRAO = [
@@ -573,6 +580,36 @@ function normalizarPreferencias(raw) {
 }
 
 /**
+ * Normaliza configurações de metas financeiras diárias (faturamento e lucro).
+ * Preserva explicitamente valor 0 quando configurado pelo motorista.
+ * @param {*} raw
+ * @returns {Object}
+ */
+function normalizarMetasFinanceiras(raw) {
+  const base = clonarDados(METAS_FINANCEIRAS_PADRAO);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return base;
+  }
+
+  const normItem = (item, padrao) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { ...padrao };
+    }
+    const val = Number(item.valor);
+    return {
+      ativa: item.ativa !== undefined ? Boolean(item.ativa) : padrao.ativa,
+      valor: Number.isFinite(val) && val >= 0 ? Number(val.toFixed(2)) : padrao.valor
+    };
+  };
+
+  return {
+    versaoSchema: VERSAO_SCHEMA_ATUAL,
+    metaDiariaFaturamento: normItem(raw.metaDiariaFaturamento, base.metaDiariaFaturamento),
+    metaDiariaLucro: normItem(raw.metaDiariaLucro, base.metaDiariaLucro)
+  };
+}
+
+/**
  * Migra um registro de corrida antigo (v1) ou normaliza um registro v2.
  * Registros v1 com status 'aceita' passam para estado pendente de confirmação,
  * preservando os dados originais em `legadoOriginal` sem inventar conclusão.
@@ -718,6 +755,7 @@ function executarMigracoesUsuario(userIdExplicito) {
   const chaveDespesas = obterChavePorUsuario(CHAVE_DESPESAS_FIXAS, userId);
   const chaveDias = obterChavePorUsuario(CHAVE_DIAS_TRABALHADOS, userId);
   const chavePrefs = obterChavePorUsuario(CHAVE_PREFERENCIAS, userId);
+  const chaveMetas = obterChavePorUsuario(CHAVE_METAS_FINANCEIRAS, userId);
 
   let veiculoRes = lerStorageSeguro(chaveVeiculo, null);
   let corridasRes = lerStorageSeguro(chaveCorridas, null);
@@ -726,6 +764,7 @@ function executarMigracoesUsuario(userIdExplicito) {
   const plataformasRes = lerStorageSeguro(chavePlataformas, null);
   const rateioRes = lerStorageSeguro(chaveRateio, null);
   const prefsRes = lerStorageSeguro(chavePrefs, null);
+  const metasRes = lerStorageSeguro(chaveMetas, null);
 
   // Migra chaves globais legadas (antes do isolamento por usuário) no máximo uma única vez
   const jaMigrouGlobal = localStorage.getItem(CHAVE_LEGADO_GLOBAL_MIGRADO) === '1';
@@ -811,6 +850,9 @@ function executarMigracoesUsuario(userIdExplicito) {
   const prefsNormalizadas = normalizarPreferencias(
     prefsRes.encontrado ? prefsRes.dados : null
   );
+  const metasNormalizadas = normalizarMetasFinanceiras(
+    metasRes.encontrado ? metasRes.dados : null
+  );
 
   const gravacoes = [
     gravarStorageSeguro(chaveVeiculo, veiculoNormalizado),
@@ -818,7 +860,8 @@ function executarMigracoesUsuario(userIdExplicito) {
     gravarStorageSeguro(chaveRateio, rateioNormalizado),
     gravarStorageSeguro(chaveDespesas, despesasNormalizadas),
     gravarStorageSeguro(chaveCorridas, corridasMigradas),
-    gravarStorageSeguro(chavePrefs, prefsNormalizadas)
+    gravarStorageSeguro(chavePrefs, prefsNormalizadas),
+    gravarStorageSeguro(chaveMetas, metasNormalizadas)
   ];
 
   const falha = gravacoes.find((r) => !r.ok);
@@ -1131,6 +1174,35 @@ function salvarPreferencias(preferencias) {
   return gravarStorageSeguro(obterChavePorUsuario(CHAVE_PREFERENCIAS), normalizadas);
 }
 
+/**
+ * Carrega as metas financeiras diárias do usuário ativo.
+ * @returns {Object}
+ */
+function carregarMetasFinanceiras() {
+  const userId = obterIdUsuarioAtivo();
+  const chave = obterChavePorUsuario(CHAVE_METAS_FINANCEIRAS, userId);
+  const leitura = lerStorageSeguro(chave, METAS_FINANCEIRAS_PADRAO);
+
+  if (!leitura.encontrado) {
+    if (userId) {
+      gravarStorageSeguro(chave, METAS_FINANCEIRAS_PADRAO);
+    }
+    return clonarDados(METAS_FINANCEIRAS_PADRAO);
+  }
+
+  return normalizarMetasFinanceiras(leitura.dados);
+}
+
+/**
+ * Salva as metas financeiras diárias do usuário ativo.
+ * @param {Object} metas
+ * @returns {{ ok: boolean, codigo?: string, erro?: string }}
+ */
+function salvarMetasFinanceiras(metas) {
+  const normalizadas = normalizarMetasFinanceiras(metas);
+  return gravarStorageSeguro(obterChavePorUsuario(CHAVE_METAS_FINANCEIRAS), normalizadas);
+}
+
 /* ==========================================================================
    BACKUP COMPLETO EM JSON, CHECKSUM E RESTAURAÇÃO COM ROLLBACK
    ========================================================================== */
@@ -1185,7 +1257,8 @@ function gerarBackupUsuario(perfilUsuario) {
     configRateio: carregarConfigRateio(),
     despesasFixas: carregarDespesasFixas(),
     corridas: carregarCorridas(),
-    preferencias: carregarPreferencias()
+    preferencias: carregarPreferencias(),
+    metasFinanceiras: carregarMetasFinanceiras()
   };
 
   let perfilSanitizado = null;
@@ -1341,6 +1414,7 @@ function validarBackup(conteudo) {
   const despesasFixas = normalizarDespesasFixas(despesasBrutas);
   const corridas = corridasBrutas.map((c) => migrarRegistroCorridaLegado(c)).filter(Boolean);
   const preferencias = normalizarPreferencias(bruto.preferencias || null);
+  const metasFinanceiras = normalizarMetasFinanceiras(bruto.metasFinanceiras || null);
 
   if (corridasBrutas.length !== corridas.length) {
     avisos.push('Alguns registros de corrida inválidos no backup foram ignorados durante a validação.');
@@ -1378,7 +1452,8 @@ function validarBackup(conteudo) {
     configRateio,
     despesasFixas,
     corridas,
-    preferencias
+    preferencias,
+    metasFinanceiras
   };
 
   return {
@@ -1430,6 +1505,7 @@ function restaurarBackup(conteudoOuValidacao) {
     obterChavePorUsuario(CHAVE_DESPESAS_FIXAS, userId),
     obterChavePorUsuario(CHAVE_HISTORICO_CORRIDAS, userId),
     obterChavePorUsuario(CHAVE_PREFERENCIAS, userId),
+    obterChavePorUsuario(CHAVE_METAS_FINANCEIRAS, userId),
     obterChavePorUsuario(CHAVE_SCHEMA_VERSAO, userId)
   ];
 
@@ -1451,7 +1527,8 @@ function restaurarBackup(conteudoOuValidacao) {
     [chavesSnapshot[3], dados.despesasFixas],
     [chavesSnapshot[4], dados.corridas],
     [chavesSnapshot[5], dados.preferencias],
-    [chavesSnapshot[6], VERSAO_SCHEMA_ATUAL]
+    [chavesSnapshot[6], dados.metasFinanceiras || clonarDados(METAS_FINANCEIRAS_PADRAO)],
+    [chavesSnapshot[7], VERSAO_SCHEMA_ATUAL]
   ];
 
   let falha = null;
@@ -1510,11 +1587,13 @@ if (typeof module !== 'undefined' && module.exports) {
     CHAVE_DESPESAS_FIXAS,
     CHAVE_DIAS_TRABALHADOS,
     CHAVE_PREFERENCIAS,
+    CHAVE_METAS_FINANCEIRAS,
     CHAVE_LEGADO_GLOBAL_MIGRADO,
     CONFIG_VEICULO_PADRAO,
     CONFIG_PLATAFORMAS_PADRAO,
     CONFIG_RATEIO_PADRAO,
     PREFERENCIAS_PADRAO,
+    METAS_FINANCEIRAS_PADRAO,
     DESPESAS_FIXAS_PADRAO,
     DIAS_TRABALHADOS_PADRAO,
     registrarObservadorPersistencia,
@@ -1534,6 +1613,7 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizarConfigRateio,
     normalizarDespesasFixas,
     normalizarPreferencias,
+    normalizarMetasFinanceiras,
     migrarRegistroCorridaLegado,
     executarMigracoesUsuario,
     carregarConfigVeiculo,
@@ -1555,6 +1635,8 @@ if (typeof module !== 'undefined' && module.exports) {
     salvarDiasTrabalhados,
     carregarPreferencias,
     salvarPreferencias,
+    carregarMetasFinanceiras,
+    salvarMetasFinanceiras,
     calcularChecksumSimples,
     gerarBackupUsuario,
     validarBackup,

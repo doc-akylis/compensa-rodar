@@ -3,7 +3,7 @@
    ========================================================================== */
 
 const CACHE_PREFIX = 'compensa-rodar-cache-';
-const NOME_CACHE = 'compensa-rodar-cache-v2';
+const NOME_CACHE = 'compensa-rodar-cache-v3';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
@@ -15,6 +15,7 @@ const ARQUIVOS_ESSENCIAIS = [
   './auth.js',
   './expenses.js',
   './calculator.js',
+  './analytics.js',
   './dashboard.js',
   './app.js',
   './manifest.json',

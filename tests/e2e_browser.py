@@ -169,7 +169,71 @@ def run_e2e():
             assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "1"
             assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
             assert page.locator("#dash-taxas-linha").is_visible()
-            assert norm(page.locator("#dash-taxas-realizadas").inner_text()) == "- R$ 2,00"
+            assert norm(page.locator("#dash-taxas-realizadas").inner_text()) == "R$ 2,00"
+            assert norm(page.locator("#dash-faturamento-apos-taxas").inner_text()) == "R$ 33,00"
+
+            # Overflow zero no Dashboard Financeiro (mobile 390px e desktop 1280px)
+            assert not page.evaluate(
+                "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
+            ), "Overflow horizontal detectado no Dashboard mobile"
+            page.set_viewport_size({"width": 1280, "height": 800})
+            assert not page.evaluate(
+                "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
+            ), "Overflow horizontal detectado no Dashboard desktop"
+            page.set_viewport_size({"width": 390, "height": 844})
+
+            # Valida gráficos SVG nativos, produtividade e plataformas na Etapa 2
+            for graf_id in [
+                "#grafico-faturamento",
+                "#grafico-lucro",
+                "#grafico-faturamento-despesas",
+                "#grafico-plataformas",
+            ]:
+                assert page.locator(f'{graf_id} svg[role="img"]').count() == 1, f"SVG ausente em {graf_id}"
+            assert "/h" in page.locator("#dash-produtividade-grid").inner_text()
+            assert "Uber" in page.locator("#dash-plataformas-lista").inner_text()
+
+            # Filtros de período (estado vazio em Ontem, erro e intervalo válido em Personalizado)
+            page.click('[data-filtro-periodo="ontem"]')
+            assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "0"
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 0,00"
+            assert page.locator("#grafico-faturamento svg").count() == 0
+
+            hoje_local = page.evaluate(
+                """() => {
+                    const d = new Date();
+                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                }"""
+            )
+            page.click('[data-filtro-periodo="personalizado"]')
+            assert page.locator("#dash-periodo-personalizado").is_visible()
+            page.fill("#filtro-data-inicio", "2026-06-10")
+            page.fill("#filtro-data-fim", "2026-06-01")
+            page.locator("#filtro-data-fim").dispatch_event("change")
+            assert page.locator("#dash-periodo-erro").is_visible()
+
+            page.fill("#filtro-data-inicio", hoje_local)
+            page.fill("#filtro-data-fim", hoje_local)
+            page.locator("#filtro-data-fim").dispatch_event("change")
+            assert page.locator("#dash-periodo-erro").is_hidden()
+            assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "1"
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
+            page.click('[data-filtro-periodo="hoje"]')
+
+            # Metas financeiras configuráveis + persistência após recarga
+            page.click('[onclick="alternarPainelMetas()"]')
+            assert page.locator("#form-metas-financeiras").is_visible()
+            page.fill("#MetaFaturamentoValor", "350,00")
+            page.uncheck("#MetaLucroAtivo")
+            page.click('#form-metas-financeiras button[type="submit"]')
+            assert page.locator("#form-metas-financeiras").is_hidden()
+            metas_txt = norm(page.locator("#dash-metas-conteudo").inner_text())
+            assert "350,00" in metas_txt and "desativada" in metas_txt.lower(), f"Metas inesperadas: {metas_txt}"
+
+            page.reload(wait_until="networkidle")
+            page.click("#nav-historico")
+            metas_txt_reload = norm(page.locator("#dash-metas-conteudo").inner_text())
+            assert "350,00" in metas_txt_reload and "desativada" in metas_txt_reload.lower()
 
             # Cancela a 2ª corrida aceita com custo R$ 4,50
             page.locator('button:has-text("Cancelar Corrida")').first.click()
@@ -216,11 +280,13 @@ def run_e2e():
                 assert page.locator('#lista-despesas-fixas:has-text("Rastreador")').count() == 0
                 assert page.locator("#header-custo-km").inner_text() == custo_antes
 
-                # Alterna rateio para Por Hora e confere cabeçalho + aba Veículo
+                # Alterna rateio para Por Hora e confere cabeçalho + aba Veículo + Dashboard
                 page.click('[data-modelo-rateio="por_hora"]')
                 assert "/h" in page.locator("#header-custo-km").inner_text()
                 page.click("#nav-veiculo")
                 assert "Modelo por Hora" in page.locator("#config-custo-fixo-sincronizado").inner_text()
+                page.click("#nav-historico")
+                assert "hora" in page.locator("#dash-rateio-contexto").inner_text().lower()
                 page.click("#nav-custos")
                 page.click('[data-modelo-rateio="diario"]')
 
@@ -232,6 +298,7 @@ def run_e2e():
                 dl_bkp.value.save_as(bkp_path)
                 bkp_obj = json.loads(Path(bkp_path).read_text(encoding="utf-8"))
                 assert bkp_obj["versaoBackup"] == 2
+                assert "metasFinanceiras" in bkp_obj["dados"]
                 assert "senha" not in json.dumps(bkp_obj)
 
                 page.click("#nav-veiculo")
@@ -258,7 +325,7 @@ def run_e2e():
                 }"""
             )
             assert sw_info["scriptURL"].endswith("sw.js"), f"SW inesperado: {sw_info}"
-            assert "compensa-rodar-cache-v2" in sw_info["caches"], f"Cache v2 ausente: {sw_info}"
+            assert "compensa-rodar-cache-v3" in sw_info["caches"], f"Cache v3 ausente: {sw_info}"
 
             # Simula offline real no contexto e recarrega a aplicação
             context.set_offline(True)
@@ -272,18 +339,53 @@ def run_e2e():
             )
             assert nav_display == "flex", f"Tailwind CSS offline falhou (display={nav_display})"
 
-            # Calcula uma corrida 100% offline
+            # Calcula uma corrida 100% offline e navega no Dashboard offline com SVG
             page.fill("#sim-valor", "35")
             page.fill("#sim-km-viagem", "10")
             page.fill("#sim-tempo-viagem", "25")
             assert not page.locator("#btn-aceitar-corrida").is_disabled()
+            page.click("#nav-historico")
+            assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
+            assert page.locator('#grafico-faturamento svg[role="img"]').count() == 1
             context.set_offline(False)
+
+            # 9. Deep link do Android Companion (?oferta=...) com cálculo oficial sem registrar corrida concluída
+            import urllib.parse
+            qtd_antes_deeplink = page.locator("#dash-qtd-concluidas").inner_text().strip()
+            oferta_payload = json.dumps({
+                "origem": "android_ocr",
+                "conferido": True,
+                "plataforma": "99",
+                "valor": 28.5,
+                "kmEmbarque": 1.5,
+                "kmViagem": 8.5,
+                "tempoEmbarqueMin": 4,
+                "tempoViagemMin": 20,
+                "observacoes": ["Dinâmico + R$ 4,00"],
+            })
+            deep_url = f"{base_url}?oferta={urllib.parse.quote(oferta_payload)}"
+            page.goto(deep_url, wait_until="networkidle")
+            page.wait_for_selector("#app-logado:not(.hidden)")
+            assert page.locator("#banner-oferta-ocr").is_visible(), "Banner OCR deveria aparecer"
+            assert "conferidos" in page.locator("#banner-oferta-ocr-texto").inner_text().lower()
+            assert page.locator("#sim-valor").input_value() == "28,5"
+            assert page.locator("#sim-km-embarque").input_value() == "1,5"
+            assert page.locator("#sim-km-viagem").input_value() == "8,5"
+            assert page.locator("#sim-tempo-embarque").input_value() == "4"
+            assert page.locator("#sim-tempo-viagem").input_value() == "20"
+            assert page.locator("#veredito-titulo").inner_text().strip() != "AGUARDANDO OFERTA"
+            assert "?oferta=" not in page.url, "Query string da oferta deveria ser limpa após importação"
+
+            page.click("#nav-historico")
+            assert page.locator("#dash-qtd-concluidas").inner_text().strip() == qtd_antes_deeplink, (
+                "Importação via deep link não pode salvar corrida concluída automaticamente"
+            )
 
             assert len(console_errors) == 0, f"Erros de console encontrados: {console_errors}"
             assert len(page_errors) == 0, f"Exceções não tratadas na página: {page_errors}"
 
             browser.close()
-            print("E2E_BROWSER_OK: todos os fluxos desktop/mobile, modais, CSV, backup e PWA offline aprovados (0 erros de console).")
+            print("E2E_BROWSER_OK: todos os fluxos desktop/mobile, modais, CSV, backup, deep link Android e PWA offline aprovados (0 erros de console).")
     finally:
         httpd.shutdown()
 

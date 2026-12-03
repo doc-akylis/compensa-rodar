@@ -138,6 +138,9 @@ function sincronizarCustosFixosNoApp() {
   if (typeof atualizarSimulacao === 'function') {
     atualizarSimulacao();
   }
+  if (typeof renderizarDashboard === 'function') {
+    renderizarDashboard();
+  }
 }
 
 /**

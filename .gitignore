@@ -14,3 +14,11 @@ node_modules/
 __pycache__/
 *.pyc
 *.pyo
+
+# Android Companion (build e ambiente local)
+android-companion/.gradle/
+android-companion/**/build/
+android-companion/local.properties
+*.apk
+*.aab
+*.iml

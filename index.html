@@ -229,6 +229,34 @@
            ================================================================= -->
       <section id="tela-simulador" class="space-y-4 animar-entrada" aria-label="Simulador de corrida em tempo real">
 
+        <!-- Banner informativo quando uma oferta é encaminhada pelo leitor Android (OCR) -->
+        <div
+          id="banner-oferta-ocr"
+          class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-950"
+          role="status"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-start gap-2 min-w-0">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5"></i>
+              <div class="min-w-0 space-y-0.5">
+                <strong id="banner-oferta-ocr-titulo" class="block font-extrabold">
+                  Oferta importada via captura Android (OCR conferido)
+                </strong>
+                <p id="banner-oferta-ocr-texto" class="leading-snug opacity-90"></p>
+                <p id="banner-oferta-ocr-avisos" class="hidden text-[11px] font-semibold text-amber-800 pt-0.5"></p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="ocultarBannerOfertaOCR()"
+              aria-label="Fechar aviso de oferta importada"
+              class="text-slate-500 hover:text-slate-800 p-0.5 shrink-0"
+            >
+              <i data-lucide="x-circle" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
         <!-- Seletor de Plataforma + Taxa Individual -->
         <div>
           <div class="flex items-center justify-between mb-2 px-1">
@@ -622,91 +650,199 @@
       </section>
 
       <!-- =================================================================
-           === TELA 2: FECHAMENTO REALIZADO E HISTÓRICO ===
+           === TELA 2: DASHBOARD FINANCEIRO E HISTÓRICO ===
            ================================================================= -->
-      <section id="tela-historico" class="hidden space-y-4 animar-entrada" aria-label="Fechamento financeiro e histórico">
+      <section id="tela-historico" class="hidden space-y-4 animar-entrada" aria-label="Dashboard financeiro e histórico">
 
-        <!-- Filtro de Período e Exportação CSV -->
-        <div class="flex items-center justify-between gap-2">
-          <div class="grid grid-cols-2 gap-1 bg-white p-1 rounded-2xl border border-slate-200/80 shadow-sm">
-            <button
-              type="button"
-              id="filtro-hoje"
-              onclick="alterarFiltroPeriodo('hoje')"
-              class="py-2 px-3 rounded-xl text-xs font-bold bg-[#0A2623] text-[#3CE393] shadow-sm transition-all"
-            >
-              Só Hoje
-            </button>
-            <button
-              type="button"
-              id="filtro-tudo"
-              onclick="alterarFiltroPeriodo('tudo')"
-              class="py-2 px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all"
-            >
-              Ver Tudo
-            </button>
+        <!-- Cabeçalho do Dashboard + Exportação CSV -->
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="text-sm font-extrabold text-[#0A2623]">Dashboard Financeiro</h2>
+            <p id="dash-periodo-resumo" class="text-[11px] text-slate-500 truncate">Hoje</p>
           </div>
-
           <button
             type="button"
             onclick="exportarRelatorioCSV()"
-            class="btn-tema py-2.5 px-3.5 rounded-2xl text-xs font-bold shadow-sm inline-flex items-center gap-1.5 shrink-0"
+            class="btn-tema py-2 px-3 rounded-2xl text-xs font-bold shadow-sm inline-flex items-center gap-1.5 shrink-0"
           >
             <i data-lucide="download" class="w-3.5 h-3.5 text-[#3CE393]"></i>
             Exportar CSV
           </button>
         </div>
 
-        <!-- Card Principal: Fechamento REALIZADO (apenas corridas concluídas) -->
-        <div class="bg-tema-primario text-white rounded-3xl p-4 shadow-md">
-          <div class="flex items-center justify-between mb-3">
+        <!-- Seletor Completo de Períodos -->
+        <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button type="button" id="filtro-hoje" data-filtro-periodo="hoje" onclick="alterarFiltroPeriodo('hoje')" aria-pressed="true" class="chip-plataforma-ativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Hoje</button>
+            <button type="button" data-filtro-periodo="ontem" onclick="alterarFiltroPeriodo('ontem')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Ontem</button>
+            <button type="button" data-filtro-periodo="ultimos_7_dias" onclick="alterarFiltroPeriodo('ultimos_7_dias')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">7 dias</button>
+            <button type="button" data-filtro-periodo="ultimos_30_dias" onclick="alterarFiltroPeriodo('ultimos_30_dias')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">30 dias</button>
+            <button type="button" data-filtro-periodo="esta_semana" onclick="alterarFiltroPeriodo('esta_semana')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Esta semana</button>
+            <button type="button" data-filtro-periodo="este_mes" onclick="alterarFiltroPeriodo('este_mes')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Este mês</button>
+            <button type="button" data-filtro-periodo="mes_anterior" onclick="alterarFiltroPeriodo('mes_anterior')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Mês anterior</button>
+            <button type="button" data-filtro-periodo="personalizado" onclick="alterarFiltroPeriodo('personalizado')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Personalizado</button>
+            <button type="button" id="filtro-tudo" data-filtro-periodo="tudo" onclick="alterarFiltroPeriodo('tudo')" aria-pressed="false" class="chip-plataforma-inativo border px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0">Ver Tudo</button>
+          </div>
+
+          <!-- Datas personalizadas -->
+          <div id="dash-periodo-personalizado" class="hidden grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100">
+            <div>
+              <label for="filtro-data-inicio" class="block text-[10px] font-bold text-slate-600 mb-1">Data inicial</label>
+              <input type="date" id="filtro-data-inicio" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800" />
+            </div>
+            <div>
+              <label for="filtro-data-fim" class="block text-[10px] font-bold text-slate-600 mb-1">Data final</label>
+              <input type="date" id="filtro-data-fim" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800" />
+            </div>
+          </div>
+
+          <div id="dash-periodo-erro" class="hidden bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 text-[11px] text-rose-800" role="alert"></div>
+        </div>
+
+        <!-- Card Principal: Indicadores Financeiros Realizados (6 cards + veredito geral) -->
+        <div class="bg-tema-primario text-white rounded-3xl p-4 shadow-md space-y-3">
+          <div class="flex items-start justify-between gap-2">
             <div>
               <span class="text-[11px] uppercase tracking-wider text-white/70 font-semibold">
-                Lucro Líquido Realizado (Concluídas)
+                Lucro Líquido Realizado
               </span>
               <div id="dash-lucro-liquido" class="text-2xl font-extrabold text-[#3CE393]">
                 R$ 0,00
               </div>
             </div>
             <div class="text-right">
-              <span class="block text-[11px] text-white/70">Taxa de Aceitação</span>
-              <strong id="dash-taxa-aceitacao" class="text-lg font-extrabold text-white">0%</strong>
+              <span class="block text-[11px] text-white/70">Concluídas</span>
+              <strong id="dash-qtd-concluidas" class="text-lg font-extrabold text-[#3CE393]">0</strong>
+              <span id="dash-qtd-simuladas" class="block text-[9px] text-white/60">0 simulada(s)</span>
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-2.5 pt-3 border-t border-white/10 text-xs">
+          <p id="dash-veredito-geral" class="text-xs text-white/90 bg-white/10 rounded-2xl px-3 py-2 leading-snug">
+            Conclua corridas no histórico para descobrir se está valendo a pena rodar neste período.
+          </p>
+
+          <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="bg-white/10 rounded-2xl p-2.5">
-              <span class="block text-white/70 text-[11px]">Faturamento Realizado</span>
+              <span class="block text-white/70 text-[10px]">Faturamento Bruto</span>
               <strong id="dash-faturamento-bruto" class="text-sm font-bold text-white">R$ 0,00</strong>
             </div>
+            <div id="dash-taxas-linha" class="bg-white/10 rounded-2xl p-2.5">
+              <span class="block text-white/70 text-[10px]">Taxas das Plataformas</span>
+              <strong id="dash-taxas-realizadas" class="text-sm font-bold text-amber-300">R$ 0,00</strong>
+            </div>
             <div class="bg-white/10 rounded-2xl p-2.5">
-              <span class="block text-white/70 text-[11px]">Custos Realizados</span>
+              <span class="block text-white/70 text-[10px]">Faturamento após Taxas</span>
+              <strong id="dash-faturamento-apos-taxas" class="text-sm font-bold text-[#3CE393]">R$ 0,00</strong>
+            </div>
+            <div class="bg-white/10 rounded-2xl p-2.5">
+              <span class="block text-white/70 text-[10px]">Despesas Operacionais</span>
               <strong id="dash-custos-totais" class="text-sm font-bold text-rose-300">R$ 0,00</strong>
             </div>
           </div>
 
-          <div
-            id="dash-taxas-linha"
-            class="hidden mt-2 bg-white/10 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs"
-          >
-            <span class="text-white/75 text-[11px]">Taxas Realizadas (descontadas no lucro)</span>
-            <strong id="dash-taxas-realizadas" class="text-amber-300 font-bold">- R$ 0,00</strong>
-          </div>
+          <p id="dash-custos-detalhe" class="text-[10px] text-white/75 leading-snug">
+            Combustível R$ 0,00 • Manut. R$ 0,00 • Pneus R$ 0,00 • Fixo R$ 0,00
+          </p>
 
-          <div class="grid grid-cols-3 gap-2 mt-2.5 text-center text-xs">
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-white/10 text-center text-xs">
             <div class="bg-white/5 rounded-xl p-2">
               <span class="block text-white/65 text-[10px]">Dist. Realizada</span>
-              <strong id="dash-distancia-total" class="text-xs font-bold text-white">0,0 km</strong>
+              <strong id="dash-distancia-total" class="text-xs font-bold text-white">—</strong>
             </div>
             <div class="bg-white/5 rounded-xl p-2">
               <span class="block text-white/65 text-[10px]">Horas Trab.</span>
-              <strong id="dash-tempo-rodado" class="text-xs font-bold text-white">0,0 h</strong>
+              <strong id="dash-tempo-rodado" class="text-xs font-bold text-white">—</strong>
             </div>
             <div class="bg-white/5 rounded-xl p-2">
-              <span class="block text-white/65 text-[10px]">Concluídas</span>
-              <strong id="dash-qtd-concluidas" class="text-xs font-bold text-[#3CE393]">0</strong>
-              <span id="dash-qtd-simuladas" class="block text-[9px] text-white/55">0 simulada(s)</span>
+              <span class="block text-white/65 text-[10px]">Taxa Aceitação</span>
+              <strong id="dash-taxa-aceitacao" class="text-xs font-bold text-white">0%</strong>
             </div>
+          </div>
+
+          <p id="dash-rateio-contexto" class="text-[10px] text-[#3CE393]/90 bg-[#3CE393]/10 rounded-xl px-2.5 py-1.5">
+            Rateio ativo sincronizado com a aba Custos.
+          </p>
+        </div>
+
+        <!-- Metas Financeiras Diárias -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Metas Financeiras</h3>
+            <button
+              type="button"
+              onclick="alternarPainelMetas()"
+              class="text-[11px] font-bold text-[#0A2623] bg-[#3CE393]/25 hover:bg-[#3CE393]/40 px-2.5 py-1 rounded-lg transition-colors"
+            >
+              Editar metas
+            </button>
+          </div>
+
+          <div id="dash-metas-conteudo"></div>
+
+          <form id="form-metas-financeiras" class="hidden pt-3 border-t border-slate-100 space-y-3" novalidate>
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/70 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="MetaFaturamentoAtiva" class="text-xs font-bold text-slate-700">Ativar meta diária de Faturamento Bruto</label>
+                <input type="checkbox" id="MetaFaturamentoAtiva" class="w-4 h-4 accent-[#0A2623]" />
+              </div>
+              <div>
+                <label for="MetaFaturamentoValor" class="block text-[11px] font-semibold text-slate-600 mb-1">Meta diária de Faturamento Bruto (R$)</label>
+                <input type="text" id="MetaFaturamentoValor" inputmode="decimal" class="input-tema w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+              </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200/70 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="MetaLucroAtivo" class="text-xs font-bold text-slate-700">Ativar meta diária de Lucro Líquido</label>
+                <input type="checkbox" id="MetaLucroAtivo" class="w-4 h-4 accent-[#0A2623]" />
+              </div>
+              <div>
+                <label for="MetaLucroValor" class="block text-[11px] font-semibold text-slate-600 mb-1">Meta diária de Lucro Líquido (R$)</label>
+                <input type="text" id="MetaLucroValor" inputmode="decimal" class="input-tema w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold" />
+              </div>
+            </div>
+
+            <button type="submit" class="btn-destaque w-full py-2.5 rounded-xl text-xs font-extrabold">
+              Salvar Metas
+            </button>
+          </form>
+        </div>
+
+        <!-- Comparação com Período Anterior -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Comparação de Períodos</h3>
+          <div id="dash-comparacao-conteudo"></div>
+        </div>
+
+        <!-- Indicadores de Produtividade (8 cards) -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Produtividade (Concluídas)</h3>
+          <div id="dash-produtividade-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Desempenho por Plataforma -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Desempenho por Plataforma</h3>
+          <div id="dash-plataformas-lista" class="space-y-2"></div>
+        </div>
+
+        <!-- Visualizações Gráficas (SVG nativo offline) -->
+        <div class="space-y-3">
+          <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Evolução do Faturamento</h3>
+            <div id="grafico-faturamento"></div>
+          </div>
+          <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Evolução do Lucro Líquido</h3>
+            <div id="grafico-lucro"></div>
+          </div>
+          <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Faturamento vs. Despesas</h3>
+            <div id="grafico-faturamento-despesas"></div>
+          </div>
+          <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+            <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Resultados por Plataforma</h3>
+            <div id="grafico-plataformas"></div>
           </div>
         </div>
 
@@ -1604,6 +1740,7 @@
   <script src="./auth.js"></script>
   <script src="./expenses.js"></script>
   <script src="./calculator.js"></script>
+  <script src="./analytics.js"></script>
   <script src="./dashboard.js"></script>
   <script src="./app.js"></script>
 </body>

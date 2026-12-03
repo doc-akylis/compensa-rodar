@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Compensa Rodar? Leitor</string>
+    <string name="header_subtitle">Captura autorizada • OCR 100% local</string>
+    <string name="status_inactive">Captura parada</string>
+    <string name="status_active">Captura ativa em segundo plano</string>
+    <string name="btn_start_capture">Iniciar leitura da tela</string>
+    <string name="btn_stop_capture">Parar captura</string>
+    <string name="btn_send_to_pwa">Calcular no Compensa Rodar?</string>
+    <string name="btn_ignore_offer">Ignorar oferta</string>
+    <string name="btn_simulate_demo">Testar oferta simulada (Demo Pitch)</string>
+    <string name="notification_channel_name">Leitura de Ofertas (MediaProjection)</string>
+    <string name="notification_channel_desc">Indica quando o leitor local de ofertas está ativo mediante sua autorização.</string>
+    <string name="notification_title">Compensa Rodar? • Captura ativa</string>
+</resources>

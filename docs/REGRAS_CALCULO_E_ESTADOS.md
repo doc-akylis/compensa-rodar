@@ -83,3 +83,41 @@ $$\text{Taxa de Aceitação} = \frac{\text{Aceitas} + \text{Concluídas} + \text
   - Perfis são locais ao dispositivo e **não armazenam senhas** (senhas legadas são removidas automaticamente em `migrarPerfisLegados()`).
   - O modo local **não oferece controle de acesso seguro contra alguém com acesso físico ao aparelho**, não devendo ser confundido com autenticação de servidor.
   - A interface `AuthProviderLocal` / `definirAuthProvider(provider)` permite acoplar autenticação real via backend em etapas futuras.
+
+---
+
+## 4. Dashboard Financeiro (Etapa 2 — `analytics.js`, `dashboard.js`, `storage.js`)
+
+### 4.1. Fonte de Verdade e Regra de Separação por Estado
+
+- O Dashboard Financeiro lê exclusivamente os registros armazenados no histórico de corridas do perfil ativo (`compensa_rodar_corridas__<userId>`) e a configuração de metas diárias (`compensa_rodar_metas_financeiras__<userId>`), nunca reescrevendo corridas concluídas ao alterar parâmetros futuros do veículo/rateio.
+- **Somente corridas com `status === 'concluida'` e bloco `realizado` válido** compõem faturamento, taxas, despesas operacionais realizadas, lucro líquido, horas, quilometragem e desempenho por plataforma.
+- Corridas `aceita`, `recusada` e `cancelada` não entram nos totais financeiros realizados e são exibidas apenas nos indicadores de decisão operacional (andamento estimado, contagem de recusas e custos de cancelamento), garantindo ausência de dupla contagem.
+- Para cada corrida concluída, o agrupamento respeita o **fuso horário local do aparelho**, priorizando `realizado.concluidaEmISO` (ou `dataHoraISO` caso ausente).
+
+### 4.2. Indicadores Principais e Produtividade
+
+- **Faturamento Bruto:** $\sum \text{realizado.valorRecebido}$
+- **Taxas das Plataformas:** $\sum \text{realizado.taxaDescontada}$
+- **Faturamento após Taxas (Receita Líquida):** $\sum (\text{valorRecebido} - \text{taxaDescontada})$
+- **Despesas Operacionais:** $\sum \text{realizado.custoTotal}$ (combustível + manutenção + pneus + rateio fixo já calculados na conclusão)
+- **Lucro Líquido:** $\sum (\text{receitaLiquida} - \text{custoTotal})$
+- **Total de Corridas Concluídas:** contagem de corridas `concluida` no período filtrado.
+- **Indicadores de Produtividade (sem zero falso):**
+  - `ganhoLiquidoPorHora = lucroComTempo / (tempoUtilizadoMin / 60)` e `faturamentoBrutoPorHora = brutoComTempo / (tempoUtilizadoMin / 60)` retornam `null` (`—` na interface) quando não há registros com tempo $> 0$.
+  - `ganhoLiquidoPorKm = lucroComDist / distanciaPercorrida` e `custoPorKm = custoComDist / distanciaPercorrida` retornam `null` (`—` na interface) quando não há registros com distância $> 0$.
+  - `mediaFaturamentoPorCorrida` e `mediaLucroPorCorrida` retornam `null` (`—`) quando `totalCorridasConcluidas === 0`.
+
+### 4.3. Filtros de Período e Comparação com Período Anterior
+
+- Filtros suportados em horário local: `hoje`, `ontem`, `ultimos_7_dias`, `ultimos_30_dias`, `esta_semana` (segunda-feira até hoje), `este_mes`, `mes_anterior`, `personalizado` (`dataInicio <= dataFim`) e `tudo` (todo o histórico).
+- **Comparação com o período imediatamente anterior:**
+  - Quando não há corridas concluídas no período anterior, retorna status `sem_dados_anterior` (`variacaoPercentual = null`, sem percentual enganoso).
+  - Quando a métrica anterior for `0` com atual diferente de zero, retorna `base_zero` (`variacaoPercentual = null`, exibindo apenas a variação absoluta em `R$` ou corridas).
+  - Quando o número de dias comparados difere (ex.: `este_mes` parcial contra `mes_anterior` completo), sinaliza `duracaoDiferente = true` com aviso explícito ao motorista.
+
+### 4.4. Metas Diárias, Plataformas e Gráficos Offline
+
+- **Metas diárias persistentes (`metaDiariaFaturamento` e `metaDiariaLucro`):** cada meta pode ser ativada/desativada individualmente e escalada pelo número de dias do intervalo selecionado; se ativa com valor `<= 0`, exibe estado orientativo sem divisão por zero. Incluídas em `gerarBackupUsuario()` e compatíveis com backups antigos que não possuam a chave `metasFinanceiras`.
+- **Desempenho por plataforma:** ordenado por `lucroLiquido` decrescente; corridas sem plataforma identificada são agrupadas em `"Sem identificação"`.
+- **Visualizações gráficas:** renderizadas localmente em **SVG nativo** (evolução do faturamento bruto, evolução do lucro líquido com linha tracejada em `R$ 0` e hachura para prejuízo, comparação bruto × taxas × despesas × lucro e comparação por plataforma), preservando totais exatos e funcionamento 100% offline via Service Worker `compensa-rodar-cache-v3`.

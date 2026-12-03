@@ -441,6 +441,9 @@ function verificarAutenticacao() {
     if (typeof mostrarTela === 'function') {
       mostrarTela('simulador');
     }
+    if (typeof consumirOfertaPendenteDeepLink === 'function') {
+      consumirOfertaPendenteDeepLink();
+    }
   } else {
     appLogado.classList.add('hidden');
     telaAuth.classList.remove('hidden');
