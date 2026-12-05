@@ -124,13 +124,17 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
     const sw = criarAmbienteSW();
     await sw.dispararInstall();
 
-    const cacheV3 = sw.cachesMap.get('compensa-rodar-cache-v3');
-    assert.ok(cacheV3);
-    assert.ok(cacheV3.has('./index.html'));
-    assert.ok(cacheV3.has('./assets/tailwind.css'));
-    assert.ok(cacheV3.has('./assets/icons.js'));
-    assert.ok(cacheV3.has('./storage.js'));
-    assert.ok(cacheV3.has('./analytics.js'));
+    const cacheV4 = sw.cachesMap.get('compensa-rodar-cache-v4');
+    assert.ok(cacheV4);
+    assert.ok(cacheV4.has('./index.html'));
+    assert.ok(cacheV4.has('./assets/tailwind.css'));
+    assert.ok(cacheV4.has('./assets/icons.js'));
+    assert.ok(cacheV4.has('./storage.js'));
+    assert.ok(cacheV4.has('./analytics.js'));
+    assert.ok(cacheV4.has('./src/domain/money.js'));
+    assert.ok(cacheV4.has('./src/infrastructure/storage-v3.js'));
+    assert.ok(cacheV4.has('./src/application/platform-service.js'));
+    assert.ok(cacheV4.has('./src/presentation/platform-ui.js'));
   });
 
   it('2. Carregamento online responde pela rede e ignora erros HTTP sem poluir o cache', async () => {
@@ -144,11 +148,11 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
 
     const respOk = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/app.js');
     assert.equal(respOk.status, 200);
-    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v3').has('https://doc-akylis.github.io/compensa-rodar/app.js'));
+    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v4').has('https://doc-akylis.github.io/compensa-rodar/app.js'));
 
     const respErro = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/erro500');
     assert.equal(respErro.status, 500);
-    assert.equal(sw.cachesMap.get('compensa-rodar-cache-v3').has('https://doc-akylis.github.io/compensa-rodar/erro500'), false);
+    assert.equal(sw.cachesMap.get('compensa-rodar-cache-v4').has('https://doc-akylis.github.io/compensa-rodar/erro500'), false);
   });
 
   it('3. Carregamento offline usa cache e aplica fallback para index.html somente em navegação', async () => {
@@ -158,7 +162,7 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
       }
     });
     // Pre-aquece cache em estado inicial simulando instalação prévia
-    const cache = await sw.cachesAPI.open('compensa-rodar-cache-v3');
+    const cache = await sw.cachesAPI.open('compensa-rodar-cache-v4');
     await cache.put('./index.html', new sw.MockResponse('<html>app</html>', { status: 200 }));
     await cache.put('./style.css', new sw.MockResponse('body{}', { status: 200 }));
 
@@ -176,7 +180,8 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
       cachesIniciais: {
         'compensa-rodar-cache-v1': { './index.html': 'old' },
         'compensa-rodar-cache-v2': { './index.html': 'old-v2' },
-        'compensa-rodar-cache-v3': { './index.html': 'new' },
+        'compensa-rodar-cache-v3': { './index.html': 'old-v3' },
+        'compensa-rodar-cache-v4': { './index.html': 'new' },
         'outro-app-ifap-cache-v1': { './index.html': 'keep' }
       }
     });
@@ -184,7 +189,8 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
     await sw.dispararActivate();
     assert.equal(sw.cachesMap.has('compensa-rodar-cache-v1'), false);
     assert.equal(sw.cachesMap.has('compensa-rodar-cache-v2'), false);
-    assert.equal(sw.cachesMap.has('compensa-rodar-cache-v3'), true);
+    assert.equal(sw.cachesMap.has('compensa-rodar-cache-v3'), false);
+    assert.equal(sw.cachesMap.has('compensa-rodar-cache-v4'), true);
     assert.equal(sw.cachesMap.has('outro-app-ifap-cache-v1'), true);
   });
 
@@ -220,7 +226,16 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
 
       // Garante que todos os ícones data-lucide usados em HTML e JS existem em assets/icons.js
       const { icons } = require(path.join(ROOT_DIR, 'assets', 'icons.js'));
-      const fontes = ['index.html', 'auth.js', 'calculator.js', 'analytics.js', 'dashboard.js', 'expenses.js', 'app.js'];
+      const fontes = [
+        'index.html',
+        'auth.js',
+        'calculator.js',
+        'analytics.js',
+        'dashboard.js',
+        'expenses.js',
+        'app.js',
+        'src/presentation/platform-ui.js'
+      ];
       for (const arq of fontes) {
         const texto = fs.readFileSync(path.join(ROOT_DIR, arq), 'utf8');
         for (const m of texto.matchAll(/data-lucide="([^"]+)"/g)) {
@@ -232,7 +247,30 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
 
   it('6. Integridade estática de HTML/JS: sem IDs duplicados, sem getElementById/for/onclick quebrados, e SW tolera falha em opcional', async () => {
     const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-    const jsArquivos = ['storage.js', 'auth.js', 'expenses.js', 'calculator.js', 'analytics.js', 'dashboard.js', 'app.js'];
+    const jsArquivos = [
+      'storage.js',
+      'auth.js',
+      'expenses.js',
+      'calculator.js',
+      'analytics.js',
+      'dashboard.js',
+      'app.js',
+      'src/domain/money.js',
+      'src/domain/entities.js',
+      'src/domain/fuel.js',
+      'src/domain/maintenance.js',
+      'src/domain/cashflow.js',
+      'src/domain/financial-engine.js',
+      'src/domain/goals.js',
+      'src/domain/reports.js',
+      'src/domain/maps.js',
+      'src/domain/assistant.js',
+      'src/infrastructure/storage-v3.js',
+      'src/infrastructure/platform-adapters.js',
+      'src/infrastructure/sync-client.js',
+      'src/application/platform-service.js',
+      'src/presentation/platform-ui.js'
+    ];
     const jsConteudos = jsArquivos.map((f) => ({ f, code: fs.readFileSync(path.join(ROOT_DIR, f), 'utf8') }));
 
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
@@ -251,7 +289,7 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
 
     const funcoesDeclaradas = new Set();
     for (const { code } of jsConteudos) {
-      for (const m of code.matchAll(/^(?:async\s+)?function\s+([a-zA-Z0-9_]+)\s*\(/gm)) {
+      for (const m of code.matchAll(/^\s*(?:async\s+)?function\s+([a-zA-Z0-9_]+)\s*\(/gm)) {
         funcoesDeclaradas.add(m[1]);
       }
     }
@@ -297,6 +335,6 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
     let p = Promise.resolve();
     listeners.install({ waitUntil: (prom) => { p = prom; } });
     await p; // Não deve lançar erro!
-    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v3').has('./index.html'));
+    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v4').has('./index.html'));
   });
 });

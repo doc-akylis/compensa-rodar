@@ -86,7 +86,13 @@ function mostrarTela(nomeTela) {
     historico: document.getElementById('tela-historico'),
     custos: document.getElementById('tela-custos'),
     veiculo: document.getElementById('tela-veiculo'),
-    perfil: document.getElementById('tela-perfil')
+    perfil: document.getElementById('tela-perfil'),
+    ofertas: document.getElementById('tela-ofertas'),
+    abastecimento: document.getElementById('tela-abastecimento'),
+    metas: document.getElementById('tela-metas'),
+    relatorios: document.getElementById('tela-relatorios'),
+    mapas: document.getElementById('tela-mapas'),
+    assistente: document.getElementById('tela-assistente')
   };
 
   const botoesNav = {
@@ -99,20 +105,29 @@ function mostrarTela(nomeTela) {
 
   Object.keys(telas).forEach((chave) => {
     const secao = telas[chave];
-    const botao = botoesNav[chave];
-    if (!secao || !botao) return;
+    if (!secao) return;
+    secao.classList.toggle('hidden', chave !== nomeTela);
+  });
 
+  Object.keys(botoesNav).forEach((chave) => {
+    const botao = botoesNav[chave];
+    if (!botao) return;
     if (chave === nomeTela) {
-      secao.classList.remove('hidden');
       botao.classList.remove('nav-inativa');
       botao.classList.add('nav-ativa');
       botao.setAttribute('aria-current', 'page');
     } else {
-      secao.classList.add('hidden');
       botao.classList.remove('nav-ativa');
       botao.classList.add('nav-inativa');
       botao.removeAttribute('aria-current');
     }
+  });
+
+  document.querySelectorAll('[data-modulo-nav]').forEach((chip) => {
+    const ativo = chip.getAttribute('data-modulo-nav') === nomeTela;
+    chip.classList.remove('chip-plataforma-ativo', 'chip-plataforma-inativo');
+    chip.classList.add(ativo ? 'chip-plataforma-ativo' : 'chip-plataforma-inativo');
+    chip.setAttribute('aria-pressed', ativo ? 'true' : 'false');
   });
 
   if (nomeTela === 'historico' && typeof renderizarDashboard === 'function') {
@@ -130,6 +145,9 @@ function mostrarTela(nomeTela) {
   }
   if (nomeTela === 'perfil' && typeof renderizarPerfil === 'function') {
     renderizarPerfil();
+  }
+  if (typeof renderizarPlataformaV3 === 'function') {
+    renderizarPlataformaV3();
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -256,6 +274,9 @@ function salvarFormularioVeiculo(evento) {
     return;
   }
 
+  const pDeprec = parseNumeroBR(document.getElementById('ConfigDepreciacaoKm')?.value || '0');
+  const pHodo = parseNumeroBR(document.getElementById('ConfigHodometroAtual')?.value || '0');
+
   const novaConfig = {
     versaoSchema: VERSAO_SCHEMA_ATUAL,
     modelo,
@@ -264,6 +285,8 @@ function salvarFormularioVeiculo(evento) {
     metaKmDiaria: Number(pMetaKmDia.valor.toFixed(1)),
     reservaManutencaoKm: Number(pManutencaoKm.valor.toFixed(2)),
     reservaPneusKm: Number(pPneusKm.valor.toFixed(2)),
+    depreciacaoKm: pDeprec.valido && !pDeprec.vazio && pDeprec.valor >= 0 ? Number(pDeprec.valor.toFixed(2)) : 0,
+    hodometroAtualKm: pHodo.valido && !pHodo.vazio && pHodo.valor >= 0 ? Number(pHodo.valor.toFixed(1)) : 0,
     metaLucroKm: Number(pMetaLucroKm.valor.toFixed(2)),
     metaLucroHora: Number(pMetaLucroHora.valor.toFixed(2))
   };
@@ -272,6 +295,14 @@ function salvarFormularioVeiculo(evento) {
   if (!res.ok) {
     mostrarSnackBar(res.erro || 'Não foi possível salvar as configurações no dispositivo.');
     return;
+  }
+
+  // Sincroniza também o veículo ativo na coleção v3 de frota
+  if (typeof obterVeiculoAtivo === 'function' && typeof salvarVeiculoCasoUso === 'function') {
+    const ativo = obterVeiculoAtivo();
+    if (ativo) {
+      salvarVeiculoCasoUso({ ...ativo, ...novaConfig, id: ativo.id });
+    }
   }
 
   atualizarCabecalho();
@@ -297,7 +328,10 @@ function salvarFormularioVeiculo(evento) {
  */
 function exportarBackupJSON() {
   const usuario = typeof obterUsuarioLogado === 'function' ? obterUsuarioLogado() : null;
-  const backup = gerarBackupUsuario(usuario);
+  const backup =
+    typeof gerarBackupCompletoV3 === 'function'
+      ? gerarBackupCompletoV3(usuario)
+      : gerarBackupUsuario(usuario);
   const json = JSON.stringify(backup, null, 2);
 
   const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
@@ -350,8 +384,33 @@ function selecionarArquivoBackup(evento) {
       return;
     }
 
-    backupPendenteRestauracao = validacao;
-    abrirModalRestaurarBackup(validacao);
+    let dadosV3Resumo = null;
+    try {
+      const parsedBruto = JSON.parse(conteudo);
+      if (parsedBruto && parsedBruto.dados && Number(parsedBruto.versaoBackup || 1) >= 3) {
+        dadosV3Resumo = {
+          totalVeiculos: Array.isArray(parsedBruto.dados.veiculos) ? parsedBruto.dados.veiculos.length : 0,
+          totalAbastecimentos: Array.isArray(parsedBruto.dados.abastecimentos)
+            ? parsedBruto.dados.abastecimentos.length
+            : 0,
+          totalManutencoes: Array.isArray(parsedBruto.dados.manutencoes)
+            ? parsedBruto.dados.manutencoes.length
+            : 0,
+          totalLancamentosCaixa: Array.isArray(parsedBruto.dados.lancamentosCaixa)
+            ? parsedBruto.dados.lancamentosCaixa.length
+            : 0
+        };
+      }
+    } catch (_) {
+      dadosV3Resumo = null;
+    }
+
+    backupPendenteRestauracao = {
+      ...validacao,
+      conteudoBruto: conteudo,
+      resumoV3: dadosV3Resumo
+    };
+    abrirModalRestaurarBackup(backupPendenteRestauracao);
     input.value = '';
   };
 
@@ -383,12 +442,18 @@ function abrirModalRestaurarBackup(validacao) {
       ? `<li>• <strong>Perfil de origem:</strong> ${escaparHTML(r.perfilOrigem.nome || '')}${r.perfilOrigem.email ? ` (${escaparHTML(r.perfilOrigem.email)})` : ''}</li>`
       : '';
 
+  const v3Itens = validacao.resumoV3
+    ? `
+    <li>• <strong>Veículos / Abastecimentos:</strong> ${validacao.resumoV3.totalVeiculos} / ${validacao.resumoV3.totalAbastecimentos}</li>
+    <li>• <strong>Manutenções / Livro-caixa:</strong> ${validacao.resumoV3.totalManutencoes} / ${validacao.resumoV3.totalLancamentosCaixa}</li>`
+    : '';
+
   elResumo.innerHTML = `
     ${perfilOrigemTxt}
     <li>• <strong>Veículo:</strong> ${escaparHTML(r.modeloVeiculo)}</li>
     <li>• <strong>Modelo de rateio:</strong> ${escaparHTML(r.modeloRateio)}</li>
     <li>• <strong>Corridas no histórico:</strong> ${r.totalCorridas}</li>
-    <li>• <strong>Despesas fixas:</strong> ${r.totalDespesas}</li>
+    <li>• <strong>Despesas fixas:</strong> ${r.totalDespesas}</li>${v3Itens}
     <li>• <strong>Versão do backup:</strong> v${validacao.versaoOrigem}</li>
     <li>• <strong>Exportado em:</strong> ${escaparHTML(dataExp)}</li>
   `;
@@ -425,7 +490,11 @@ function fecharModalRestaurarBackup() {
 function confirmarRestauracaoBackup() {
   if (!backupPendenteRestauracao) return;
 
-  const res = restaurarBackup(backupPendenteRestauracao);
+  const pendente = backupPendenteRestauracao;
+  const res =
+    typeof restaurarBackupCompletoV3 === 'function' && pendente.conteudoBruto
+      ? restaurarBackupCompletoV3(pendente.conteudoBruto)
+      : restaurarBackup(pendente);
   fecharModalRestaurarBackup();
 
   if (!res.ok) {
@@ -440,6 +509,7 @@ function confirmarRestauracaoBackup() {
   if (typeof renderizarConfigPlataforma === 'function') renderizarConfigPlataforma();
   if (typeof atualizarSimulacao === 'function') atualizarSimulacao();
   if (typeof renderizarPerfil === 'function') renderizarPerfil();
+  if (typeof renderizarPlataformaV3 === 'function') renderizarPlataformaV3();
 
   mostrarSnackBar('Backup restaurado com sucesso!');
 }
@@ -561,6 +631,40 @@ document.addEventListener('DOMContentLoaded', () => {
   const formMetas = document.getElementById('form-metas-financeiras');
   if (formMetas && typeof salvarFormularioMetas === 'function') {
     formMetas.addEventListener('submit', salvarFormularioMetas);
+  }
+
+  // Bindings dos módulos integrados v3
+  const bindSubmit = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el && typeof fn === 'function') el.addEventListener('submit', fn);
+  };
+  bindSubmit('form-abastecimento', typeof salvarFormularioAbastecimento === 'function' ? salvarFormularioAbastecimento : null);
+  bindSubmit('form-novo-veiculo', typeof cadastrarNovoVeiculoUI === 'function' ? cadastrarNovoVeiculoUI : null);
+  bindSubmit('form-manutencao', typeof salvarFormularioManutencao === 'function' ? salvarFormularioManutencao : null);
+  bindSubmit('form-lancamento-caixa', typeof salvarFormularioCaixa === 'function' ? salvarFormularioCaixa : null);
+  bindSubmit('form-planejamento-metas', typeof salvarFormularioPlanejamentoMetas === 'function' ? salvarFormularioPlanejamentoMetas : null);
+  bindSubmit('form-mapa-registro', typeof salvarFormularioMapa === 'function' ? salvarFormularioMapa : null);
+  bindSubmit('form-assistente', typeof enviarPerguntaAssistenteUI === 'function' ? enviarPerguntaAssistenteUI : null);
+  bindSubmit('form-sync-config', typeof salvarConfigSyncUI === 'function' ? salvarConfigSyncUI : null);
+
+  const inputCsv = document.getElementById('input-importar-csv');
+  if (inputCsv && typeof importarCSVCorridasUI === 'function') {
+    inputCsv.addEventListener('change', importarCSVCorridasUI);
+  }
+
+  ['RelFiltroPeriodo', 'RelFiltroPlataforma', 'RelFiltroVeiculo', 'RelFiltroEscopo'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el && typeof atualizarFiltrosRelatorioUI === 'function') {
+      el.addEventListener('change', atualizarFiltrosRelatorioUI);
+    }
+  });
+
+  if (typeof dataHojeLocalYYYYMMDD === 'function') {
+    const hoje = dataHojeLocalYYYYMMDD();
+    ['FuelData', 'MntData', 'CaixaData'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = hoje;
+    });
   }
 
   ['filtro-data-inicio', 'filtro-data-fim'].forEach((id) => {

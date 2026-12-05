@@ -79,7 +79,7 @@ def run_e2e():
             assert len(sem_label) == 0, f"Inputs sem label/aria: {sem_label}"
 
             modais_ok = page.evaluate(
-                """() => ['modal-concluir-corrida', 'modal-cancelar-corrida', 'modal-restaurar-backup']
+                """() => ['modal-concluir-corrida', 'modal-cancelar-corrida', 'modal-restaurar-backup', 'modal-onboarding']
                     .every(id => {
                         const el = document.getElementById(id);
                         return el && el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true';
@@ -297,8 +297,12 @@ def run_e2e():
                 bkp_path = os.path.join(tmpdir, "backup.json")
                 dl_bkp.value.save_as(bkp_path)
                 bkp_obj = json.loads(Path(bkp_path).read_text(encoding="utf-8"))
-                assert bkp_obj["versaoBackup"] == 2
+                assert bkp_obj["versaoBackup"] == 3
                 assert "metasFinanceiras" in bkp_obj["dados"]
+                assert "veiculos" in bkp_obj["dados"]
+                assert "abastecimentos" in bkp_obj["dados"]
+                assert "manutencoes" in bkp_obj["dados"]
+                assert "lancamentosCaixa" in bkp_obj["dados"]
                 assert "senha" not in json.dumps(bkp_obj)
 
                 page.click("#nav-veiculo")
@@ -325,7 +329,7 @@ def run_e2e():
                 }"""
             )
             assert sw_info["scriptURL"].endswith("sw.js"), f"SW inesperado: {sw_info}"
-            assert "compensa-rodar-cache-v3" in sw_info["caches"], f"Cache v3 ausente: {sw_info}"
+            assert "compensa-rodar-cache-v4" in sw_info["caches"], f"Cache v4 ausente: {sw_info}"
 
             # Simula offline real no contexto e recarrega a aplicação
             context.set_offline(True)
@@ -381,11 +385,78 @@ def run_e2e():
                 "Importação via deep link não pode salvar corrida concluída automaticamente"
             )
 
+            # 10. Fluxo integrado da Plataforma v3 na UI (Abastecimento, Manutenção, Caixa, Metas, Relatórios, Mapas, Assistente, Integrações)
+            page.click('[data-modulo-nav="abastecimento"]')
+            assert page.locator("#tela-abastecimento").is_visible()
+            page.fill("#FuelPosto", "Posto Ipiranga")
+            page.fill("#FuelLitros", "25")
+            page.fill("#FuelPrecoLitro", "6,00")
+            page.fill("#FuelHodometro", "30000")
+            page.click('#form-abastecimento button[type="submit"]')
+            assert "Posto Ipiranga" in page.locator("#fuel-lista").inner_text()
+
+            page.click("#nav-veiculo")
+            page.fill("#MntDescricao", "Troca de óleo 5W30")
+            page.fill("#MntValor", "220,00")
+            page.fill("#MntHodometro", "30000")
+            page.fill("#MntProximaKm", "30400")
+            page.click('#form-manutencao button[type="submit"]')
+            assert "Troca de óleo 5W30" in page.locator("#manutencao-lista").inner_text()
+            assert "30400" in page.locator("#manutencao-alertas").inner_text()
+
+            page.click("#nav-custos")
+            page.fill("#CaixaTitulo", "Lavagem operacional")
+            page.fill("#CaixaValor", "40,00")
+            page.click('#form-lancamento-caixa button[type="submit"]')
+            assert "Lavagem operacional" in page.locator("#caixa-lista-lancamentos").inner_text()
+
+            for nav_sel, tela_id in [
+                ('[data-modulo-nav="ofertas"]', "#tela-ofertas"),
+                ('[data-modulo-nav="metas"]', "#tela-metas"),
+                ('[data-modulo-nav="relatorios"]', "#tela-relatorios"),
+                ('[data-modulo-nav="mapas"]', "#tela-mapas"),
+                ('[data-modulo-nav="assistente"]', "#tela-assistente"),
+            ]:
+                page.click(nav_sel)
+                assert page.locator(tela_id).is_visible(), f"Tela {tela_id} não ficou visível"
+                assert not page.evaluate(
+                    "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
+                ), f"Overflow horizontal detectado em {tela_id}"
+
+            # Testa exportação CSV consolidada no módulo Relatórios (sem colisão com dashboard.js)
+            page.click('[data-modulo-nav="relatorios"]')
+            with tempfile.TemporaryDirectory() as tmpdir_rel:
+                with page.expect_download() as dl_rel:
+                    page.click('#tela-relatorios button[onclick="exportarRelatorioConsolidadoCSVUI()"]')
+                rel_path = os.path.join(tmpdir_rel, "relatorio-v3.csv")
+                dl_rel.value.save_as(rel_path)
+                rel_csv = Path(rel_path).read_text(encoding="utf-8")
+                assert rel_csv.startswith("\ufeff")
+                assert "Combustível Abastecido" in rel_csv and "Manutenção Registrada" in rel_csv
+
+            # Registra localização manual e consulta Assistente local offline
+            page.click('[data-modulo-nav="mapas"]')
+            page.fill("#MapaOrigem", "Centro")
+            page.fill("#MapaDestino", "Aeroporto")
+            page.fill("#MapaValor", "45,00")
+            page.fill("#MapaLucro", "30,00")
+            page.click('#form-mapa-registro button[type="submit"]')
+            assert "Centro" in page.locator("#mapa-regioes-lista").inner_text()
+
+            page.click('[data-modulo-nav="assistente"]')
+            page.fill("#AssistentePergunta", "Qual região dá mais lucro?")
+            page.click('#form-assistente button[type="submit"]')
+            assert "Centro" in page.locator("#assistente-resposta-box").inner_text()
+
+            page.click("#nav-perfil")
+            assert "BLOQUEADO" in page.locator("#config-plataformas-integracao").inner_text()
+            assert "local offline" in page.locator("#config-sync-status").inner_text().lower()
+
             assert len(console_errors) == 0, f"Erros de console encontrados: {console_errors}"
             assert len(page_errors) == 0, f"Exceções não tratadas na página: {page_errors}"
 
             browser.close()
-            print("E2E_BROWSER_OK: todos os fluxos desktop/mobile, modais, CSV, backup, deep link Android e PWA offline aprovados (0 erros de console).")
+            print("E2E_BROWSER_OK: todos os fluxos v1-v3 desktop/mobile, modais, abastecimento, manutenção, caixa, mapas, assistente, CSV, backup v3, deep link Android e PWA offline aprovados (0 erros de console).")
     finally:
         httpd.shutdown()
 

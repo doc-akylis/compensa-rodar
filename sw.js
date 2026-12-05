@@ -1,9 +1,9 @@
 /* ==========================================================================
-   SW.JS — SERVICE WORKER OFFLINE v2 (NETWORK-FIRST COM CACHE SELETIVO)
+   SW.JS — SERVICE WORKER OFFLINE v4 (NETWORK-FIRST COM CACHE SELETIVO)
    ========================================================================== */
 
 const CACHE_PREFIX = 'compensa-rodar-cache-';
-const NOME_CACHE = 'compensa-rodar-cache-v3';
+const NOME_CACHE = 'compensa-rodar-cache-v4';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
@@ -11,12 +11,27 @@ const ARQUIVOS_ESSENCIAIS = [
   './style.css',
   './assets/tailwind.css',
   './assets/icons.js',
+  './src/domain/money.js',
+  './src/domain/entities.js',
   './storage.js',
+  './src/infrastructure/storage-v3.js',
   './auth.js',
   './expenses.js',
   './calculator.js',
   './analytics.js',
+  './src/domain/fuel.js',
+  './src/domain/maintenance.js',
+  './src/domain/cashflow.js',
+  './src/domain/financial-engine.js',
+  './src/domain/goals.js',
+  './src/domain/reports.js',
+  './src/domain/maps.js',
+  './src/domain/assistant.js',
+  './src/infrastructure/platform-adapters.js',
+  './src/infrastructure/sync-client.js',
+  './src/application/platform-service.js',
   './dashboard.js',
+  './src/presentation/platform-ui.js',
   './app.js',
   './manifest.json',
   './assets/icon.svg'

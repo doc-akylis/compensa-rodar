@@ -237,6 +237,14 @@ class ScreenCaptureService : Service() {
                     if (shouldCaptureNow()) {
                         processLatestFrame()
                     }
+                } catch (_: SecurityException) {
+                    CaptureSessionRepository.onCaptureError(
+                        "Tela protegida ou permissão revogada durante a leitura."
+                    )
+                } catch (_: OutOfMemoryError) {
+                    CaptureSessionRepository.onCaptureError(
+                        "Memória baixa ao processar frame; aguardando próximo ciclo."
+                    )
                 } catch (_: Throwable) {
                     // Evita derrubar o serviço em falhas pontuais de frame ou OCR
                 }

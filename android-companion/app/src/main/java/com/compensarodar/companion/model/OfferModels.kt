@@ -7,6 +7,12 @@ enum class ReviewField {
     PLATFORM
 }
 
+enum class CaptureHistoryStatus {
+    DETECTED,
+    SENT_TO_PWA,
+    IGNORED
+}
+
 data class ParsedOffer(
     val platform: String?,
     val fareBrl: Double?,
@@ -19,6 +25,13 @@ data class ParsedOffer(
     val warnings: List<String>,
     val additionalHints: List<String>,
     val fingerprint: String
+)
+
+data class CaptureHistoryItem(
+    val id: String,
+    val detectedAtMs: Long,
+    val offer: ParsedOffer,
+    val status: CaptureHistoryStatus
 )
 
 data class ConfirmedOffer(
@@ -37,6 +50,8 @@ data class CaptureUiState(
     val permissionPending: Boolean = false,
     val scanIntervalMs: Long = 2500L,
     val statusMessage: String = "Captura parada. Inicie quando abrir seu app de corridas.",
+    val lastError: String? = null,
     val currentOffer: ParsedOffer? = null,
-    val lastDetectedAtMs: Long? = null
+    val lastDetectedAtMs: Long? = null,
+    val captureHistory: List<CaptureHistoryItem> = emptyList()
 )

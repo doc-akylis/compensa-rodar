@@ -418,6 +418,9 @@ function verificarAutenticacao() {
         mostrarSnackBar(migracao.erro || 'Aviso ao atualizar dados locais.');
       }
     }
+    if (typeof executarMigracaoV3 === 'function') {
+      executarMigracaoV3(usuario.id);
+    }
 
     telaAuth.classList.add('hidden');
     appLogado.classList.remove('hidden');

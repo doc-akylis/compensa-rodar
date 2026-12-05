@@ -144,7 +144,7 @@ function concluirCorrida(id, dadosReais, opcoes = {}) {
   const agoraISO = new Date().toISOString();
   const observacoes = String((dadosReais && dadosReais.observacoes) || '').trim();
 
-  return atualizarCorridaStorage(id, (corrida) => ({
+  const resAtualizar = atualizarCorridaStorage(id, (corrida) => ({
     ...corrida,
     status: 'concluida',
     pendenteConfirmacao: false,
@@ -159,15 +159,22 @@ function concluirCorrida(id, dadosReais, opcoes = {}) {
       custoCombustivel: calc.custoCombustivel,
       custoManutencao: calc.custoManutencao,
       custoPneus: calc.custoPneus,
+      custoDepreciacao: calc.custoDepreciacao || 0,
       rateioCustoFixo: calc.rateioCustoFixo,
       modeloRateio: calc.modeloRateio,
       custoTotal: calc.custoTotal,
       lucroLiquido: calc.lucroLiquido,
+      margemPercentual: calc.margemPercentual ?? null,
       liquidoKm: calc.liquidoKm,
       ganhoHora: calc.ganhoHora,
       observacoes
     }
   }));
+
+  if (resAtualizar && resAtualizar.ok && resAtualizar.corrida && typeof sincronizarCorridaConcluidaNoCaixa === 'function') {
+    sincronizarCorridaConcluidaNoCaixa(resAtualizar.corrida);
+  }
+  return resAtualizar;
 }
 
 /**
@@ -1504,7 +1511,13 @@ function excluirCorrida(id) {
     return;
   }
 
+  if (typeof removerCorridaDoCaixa === 'function') {
+    removerCorridaDoCaixa(id);
+  }
   renderizarDashboard();
+  if (typeof renderizarPlataformaV3 === 'function') {
+    renderizarPlataformaV3();
+  }
   mostrarSnackBar('Registro removido do histórico.');
 }
 

@@ -22,3 +22,8 @@ android-companion/local.properties
 *.apk
 *.aab
 *.iml
+
+# Backend opcional (dados locais e ambiente)
+backend/data/
+.env
+.env.*

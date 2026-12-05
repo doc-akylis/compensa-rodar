@@ -121,6 +121,18 @@ class MainActivity : AppCompatActivity() {
             val parsed = OfferTextParser.parse(sampleOcrText)
             CaptureSessionRepository.submitSimulatedOfferForDemo(parsed)
         }
+
+        binding.btnReopenLastCapture.setOnClickListener {
+            val latest = CaptureSessionRepository.state.value.captureHistory.firstOrNull()
+            if (latest != null) {
+                renderedFingerprint = null
+                CaptureSessionRepository.reopenHistoryItem(latest.id)
+            }
+        }
+
+        binding.btnClearHistory.setOnClickListener {
+            CaptureSessionRepository.clearHistory()
+        }
     }
 
     private fun startCaptureWithConsent() {
@@ -163,6 +175,30 @@ class MainActivity : AppCompatActivity() {
                         if (state.isCapturing) R.drawable.bg_badge_active else R.drawable.bg_badge_inactive
                     )
                     binding.tvStatusDescription.text = state.statusMessage
+                    if (state.lastError.isNullOrBlank()) {
+                        binding.tvCaptureError.visibility = View.GONE
+                    } else {
+                        binding.tvCaptureError.visibility = View.VISIBLE
+                        binding.tvCaptureError.text = state.lastError
+                    }
+
+                    if (state.captureHistory.isEmpty()) {
+                        binding.cardCaptureHistory.visibility = View.GONE
+                    } else {
+                        binding.cardCaptureHistory.visibility = View.VISIBLE
+                        val lines = state.captureHistory.take(5).map { item ->
+                            val plat = item.offer.platform ?: "App"
+                            val fare = item.offer.fareBrl?.let { "R$ ${formatDecimalBr(it)}" } ?: "—"
+                            val st = when (item.status) {
+                                com.compensarodar.companion.model.CaptureHistoryStatus.DETECTED -> "Aguardando"
+                                com.compensarodar.companion.model.CaptureHistoryStatus.SENT_TO_PWA -> "Enviada ao PWA"
+                                com.compensarodar.companion.model.CaptureHistoryStatus.IGNORED -> "Ignorada"
+                            }
+                            "• $plat • $fare • $st"
+                        }
+                        binding.tvCaptureHistoryList.text = lines.joinToString("\n")
+                    }
+
                     binding.btnStartCapture.isEnabled = !state.isCapturing && !state.permissionPending
                     binding.btnStopCapture.isEnabled = state.isCapturing
 

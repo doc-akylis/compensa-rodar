@@ -59,6 +59,10 @@ function calcularCustosPorKm(config, opcoes = {}) {
     cfg.reservaPneusKm === undefined
       ? { valido: true, vazio: false, valor: 0 }
       : lerNumeroEstrito(cfg.reservaPneusKm);
+  const pDepreciacao =
+    cfg.depreciacaoKm === undefined
+      ? { valido: true, vazio: false, valor: 0 }
+      : lerNumeroEstrito(cfg.depreciacaoKm);
   const pMetaKmDia =
     cfg.metaKmDiaria === undefined
       ? { valido: true, vazio: false, valor: 200 }
@@ -77,6 +81,9 @@ function calcularCustosPorKm(config, opcoes = {}) {
   }
   if (!pPneus.valido || pPneus.vazio || pPneus.valor < 0) {
     erros.push('Reserva para pneus inválida. Informe um valor maior ou igual a zero.');
+  }
+  if (!pDepreciacao.valido || pDepreciacao.vazio || pDepreciacao.valor < 0) {
+    erros.push('Depreciação por km inválida. Informe um valor maior ou igual a zero.');
   }
   if (!pMetaLucroKm.valido || pMetaLucroKm.vazio || pMetaLucroKm.valor <= 0) {
     erros.push('Meta mínima de R$/km inválida. Informe um valor maior que zero.');
@@ -139,12 +146,14 @@ function calcularCustosPorKm(config, opcoes = {}) {
       : 0;
   const pneusKm =
     pPneus.valido && !pPneus.vazio && pPneus.valor >= 0 ? pPneus.valor : 0;
+  const depreciacaoKm =
+    pDepreciacao.valido && !pDepreciacao.vazio && pDepreciacao.valor >= 0 ? pDepreciacao.valor : 0;
 
   const modeloRateio = rateio ? rateio.modelo : 'diario';
   const fixoKm = rateio && rateio.valido ? rateio.custoFixoPorKm : 0;
   const fixoHora = rateio && rateio.valido ? rateio.custoFixoPorHora : 0;
 
-  const variavelKm = combustivelKm + manutencaoKm + pneusKm;
+  const variavelKm = combustivelKm + manutencaoKm + pneusKm + depreciacaoKm;
   const totalKm = variavelKm + fixoKm;
 
   return {
@@ -154,6 +163,7 @@ function calcularCustosPorKm(config, opcoes = {}) {
     combustivelKm,
     manutencaoKm,
     pneusKm,
+    depreciacaoKm,
     fixoKm,
     fixoHora,
     variavelKm,
@@ -415,19 +425,22 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
     modoValor === 'bruto' ? valorTaxaPercentual + taxaFixaAplicada : 0;
   const receitaConsiderada = valorInformado - valorTaxa;
 
-  // Custos operacionais (combustível + manutenção + pneus + único modelo de rateio fixo)
+  // Custos operacionais (combustível + manutenção + pneus + depreciação + único modelo de rateio fixo)
   const custoCombustivel = distanciaTotal * custosKm.combustivelKm;
   const custoManutencao = distanciaTotal * custosKm.manutencaoKm;
   const custoPneus = distanciaTotal * custosKm.pneusKm;
+  const custoDepreciacao = distanciaTotal * (custosKm.depreciacaoKm || 0);
   const rateioCustoFixo =
     custosKm.modeloRateio === 'por_hora'
       ? (tempoTotalMin / 60) * custosKm.fixoHora
       : distanciaTotal * custosKm.fixoKm;
 
   const custoTotal =
-    custoCombustivel + custoManutencao + custoPneus + rateioCustoFixo;
+    custoCombustivel + custoManutencao + custoPneus + custoDepreciacao + rateioCustoFixo;
 
   const lucroLiquido = receitaConsiderada - custoTotal;
+  const margemPercentual =
+    receitaConsiderada > 0 ? Number(((lucroLiquido / receitaConsiderada) * 100).toFixed(2)) : null;
   const liquidoKm = distanciaTotal > 0 ? lucroLiquido / distanciaTotal : 0;
   const ganhoHora = tempoTotalMin > 0 ? (lucroLiquido / tempoTotalMin) * 60 : 0;
 
@@ -503,10 +516,12 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
     custoCombustivel,
     custoManutencao,
     custoPneus,
+    custoDepreciacao,
     rateioCustoFixo,
     modeloRateio: custosKm.modeloRateio,
     custoTotal,
     lucroLiquido,
+    margemPercentual,
     liquidoKm,
     ganhoHora,
     metaKm,
@@ -563,6 +578,7 @@ function calcularResultadoRealizado(dadosReais, config, opcoes = {}) {
   const custoCombustivel = Number((distanciaPercorrida * custosKm.combustivelKm).toFixed(2));
   const custoManutencao = Number((distanciaPercorrida * custosKm.manutencaoKm).toFixed(2));
   const custoPneus = Number((distanciaPercorrida * custosKm.pneusKm).toFixed(2));
+  const custoDepreciacao = Number((distanciaPercorrida * (custosKm.depreciacaoKm || 0)).toFixed(2));
   const rateioCustoFixo = Number(
     (
       custosKm.modeloRateio === 'por_hora'
@@ -571,9 +587,11 @@ function calcularResultadoRealizado(dadosReais, config, opcoes = {}) {
     ).toFixed(2)
   );
   const custoTotal = Number(
-    (custoCombustivel + custoManutencao + custoPneus + rateioCustoFixo).toFixed(2)
+    (custoCombustivel + custoManutencao + custoPneus + custoDepreciacao + rateioCustoFixo).toFixed(2)
   );
   const lucroLiquido = Number((receitaLiquida - custoTotal).toFixed(2));
+  const margemPercentual =
+    receitaLiquida > 0 ? Number(((lucroLiquido / receitaLiquida) * 100).toFixed(2)) : null;
   const liquidoKm =
     distanciaPercorrida > 0 ? Number((lucroLiquido / distanciaPercorrida).toFixed(2)) : 0;
   const ganhoHora =
@@ -592,10 +610,12 @@ function calcularResultadoRealizado(dadosReais, config, opcoes = {}) {
     custoCombustivel,
     custoManutencao,
     custoPneus,
+    custoDepreciacao,
     rateioCustoFixo,
     modeloRateio: custosKm.modeloRateio,
     custoTotal,
     lucroLiquido,
+    margemPercentual,
     liquidoKm,
     ganhoHora
   };
@@ -1027,6 +1047,25 @@ function registrarDecisaoCorrida(status) {
   if (!res.ok) {
     mostrarSnackBar(res.erro || 'Não foi possível salvar a corrida no histórico.');
     return;
+  }
+
+  if (typeof registrarOfertaCasoUso === 'function') {
+    const origemOferta =
+      document.getElementById('banner-oferta-ocr') &&
+      !document.getElementById('banner-oferta-ocr').classList.contains('hidden')
+        ? 'ocr_android'
+        : 'manual';
+    registrarOfertaCasoUso({
+      corridaId: registro.id,
+      plataforma: registro.plataforma,
+      origem: origemOferta,
+      status,
+      valorInformado: s.valorInformado,
+      distanciaTotalKm: s.distanciaTotal,
+      tempoTotalMin: s.tempoTotalMin,
+      veredito: s.veredito,
+      lucroEstimado: s.lucroLiquido
+    });
   }
 
   limparCamposSimulador();

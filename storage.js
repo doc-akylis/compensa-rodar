@@ -459,6 +459,14 @@ function normalizarConfigVeiculo(raw, deLegado = false) {
       : deLegado || (!raw.versaoSchema && raw.reservaManutencaoKm !== undefined)
       ? 0
       : base.reservaPneusKm,
+    depreciacaoKm:
+      Number.isFinite(Number(raw.depreciacaoKm)) && Number(raw.depreciacaoKm) >= 0
+        ? Number(raw.depreciacaoKm)
+        : 0,
+    hodometroAtualKm:
+      Number.isFinite(Number(raw.hodometroAtualKm)) && Number(raw.hodometroAtualKm) >= 0
+        ? Number(raw.hodometroAtualKm)
+        : 0,
     metaLucroKm:
       Number.isFinite(Number(raw.metaLucroKm)) && Number(raw.metaLucroKm) > 0
         ? Number(raw.metaLucroKm)

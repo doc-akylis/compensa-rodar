@@ -221,8 +221,38 @@
       </div>
     </header>
 
+    <!-- Navegação Modular das 12 Áreas da Plataforma (scroll horizontal contido, acessível por teclado) -->
+    <nav
+      aria-label="Módulos da plataforma"
+      class="bg-white/90 border-b border-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto"
+    >
+      <button type="button" data-modulo-nav="simulador" onclick="mostrarTela('simulador')" class="chip-plataforma-ativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Simulador</button>
+      <button type="button" data-modulo-nav="historico" onclick="mostrarTela('historico')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Visão Geral</button>
+      <button type="button" data-modulo-nav="ofertas" onclick="mostrarTela('ofertas')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Ofertas</button>
+      <button type="button" data-modulo-nav="custos" onclick="mostrarTela('custos')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Financeiro</button>
+      <button type="button" data-modulo-nav="abastecimento" onclick="mostrarTela('abastecimento')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Abastecimento</button>
+      <button type="button" data-modulo-nav="veiculo" onclick="mostrarTela('veiculo')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Veículo &amp; Manut.</button>
+      <button type="button" data-modulo-nav="metas" onclick="mostrarTela('metas')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Metas</button>
+      <button type="button" data-modulo-nav="relatorios" onclick="mostrarTela('relatorios')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Relatórios</button>
+      <button type="button" data-modulo-nav="mapas" onclick="mostrarTela('mapas')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Mapas</button>
+      <button type="button" data-modulo-nav="assistente" onclick="mostrarTela('assistente')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Assistente</button>
+      <button type="button" data-modulo-nav="perfil" onclick="mostrarTela('perfil')" class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Configurações</button>
+    </nav>
+
     <!-- Área principal de conteúdo -->
     <main class="flex-1 px-4 pt-4 pb-24">
+
+      <!-- Banner discreto de Onboarding (primeira utilização) -->
+      <div id="banner-onboarding" class="hidden mb-3 bg-[#0A2623] text-white rounded-2xl p-3 text-xs flex items-center justify-between gap-2 shadow-sm">
+        <div class="min-w-0">
+          <strong class="block text-[#3CE393] font-bold">Bem-vindo à plataforma Compensa Rodar?</strong>
+          <span class="text-[11px] text-white/80">Configure veículo, abastecimentos e metas para um controle financeiro real.</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="abrirModalOnboarding()" class="px-2.5 py-1 rounded-lg bg-[#3CE393] text-[#0A2623] font-extrabold text-[11px]">Guia</button>
+          <button type="button" onclick="concluirOnboarding()" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[11px]">OK</button>
+        </div>
+      </div>
 
       <!-- =================================================================
            === TELA 1: SIMULADOR DE CORRIDA EM TEMPO REAL ===
@@ -808,6 +838,12 @@
           </form>
         </div>
 
+        <!-- Panorama Consolidado: Margem, Caixa Operacional, Consumo Real e Ponto de Equilíbrio -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
+          <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Panorama Operacional &amp; Equilíbrio</h3>
+          <div id="dash-panorama-v3"></div>
+        </div>
+
         <!-- Comparação com Período Anterior -->
         <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2.5">
           <h3 class="text-xs font-bold text-slate-600 uppercase tracking-wider">Comparação de Períodos</h3>
@@ -1106,6 +1142,80 @@
           <p class="text-xs text-slate-500">Nenhuma despesa fixa cadastrada no momento.</p>
         </div>
 
+        <!-- Fluxo de Caixa Realizado (Operacional x Pessoal, sem duplicidade) -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-[#0A2623]">Fluxo de Caixa Realizado</h3>
+              <p class="text-[11px] text-slate-500">Separação operacional x pessoal com vínculo único às corridas, abastecimentos e manutenções.</p>
+            </div>
+          </div>
+
+          <div id="caixa-resumo-cards" class="grid grid-cols-2 gap-2"></div>
+
+          <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+            <button type="button" onclick="filtrarCaixaUI('escopo','todos')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold">Todos</button>
+            <button type="button" onclick="filtrarCaixaUI('escopo','operacional')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 font-bold">Operacional</button>
+            <button type="button" onclick="filtrarCaixaUI('escopo','pessoal')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 font-bold">Pessoal</button>
+          </div>
+
+          <form id="form-lancamento-caixa" class="space-y-2.5 pt-2 border-t border-slate-100" novalidate>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="CaixaData" class="block text-[11px] font-semibold text-slate-600 mb-1">Data</label>
+                <input type="date" id="CaixaData" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold" />
+              </div>
+              <div>
+                <label for="CaixaTipo" class="block text-[11px] font-semibold text-slate-600 mb-1">Tipo</label>
+                <select id="CaixaTipo" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="despesa">Despesa</option>
+                  <option value="receita">Receita extra</option>
+                </select>
+              </div>
+              <div>
+                <label for="CaixaEscopo" class="block text-[11px] font-semibold text-slate-600 mb-1">Escopo</label>
+                <select id="CaixaEscopo" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="operacional">Operacional</option>
+                  <option value="pessoal">Pessoal</option>
+                </select>
+              </div>
+              <div>
+                <label for="CaixaCategoria" class="block text-[11px] font-semibold text-slate-600 mb-1">Categoria</label>
+                <select id="CaixaCategoria" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="lavagem">Lavagem / Higienização</option>
+                  <option value="pedagio_estacionamento">Pedágio / Estacionamento</option>
+                  <option value="alimentacao_rua">Alimentação na rua</option>
+                  <option value="internet_celular">Internet / Celular</option>
+                  <option value="moradia">Moradia / Contas (Pessoal)</option>
+                  <option value="mercado_familia">Mercado / Família (Pessoal)</option>
+                  <option value="outros_pessoal">Outros</option>
+                </select>
+              </div>
+              <div>
+                <label for="CaixaTitulo" class="block text-[11px] font-semibold text-slate-600 mb-1">Descrição</label>
+                <input type="text" id="CaixaTitulo" placeholder="Ex.: Lavagem completa" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="CaixaValor" class="block text-[11px] font-semibold text-slate-600 mb-1">Valor (R$)</label>
+                <input type="text" id="CaixaValor" inputmode="decimal" placeholder="Ex.: 45,00" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+              </div>
+            </div>
+            <div>
+              <label for="CaixaRecorrencia" class="block text-[11px] font-semibold text-slate-600 mb-1">Recorrência</label>
+              <select id="CaixaRecorrencia" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                <option value="unica">Única</option>
+                <option value="diaria">Diária</option>
+                <option value="semanal">Semanal</option>
+                <option value="mensal">Mensal</option>
+                <option value="anual">Anual</option>
+              </select>
+            </div>
+            <button type="submit" class="btn-tema w-full py-2.5 rounded-xl text-xs font-bold">Registrar Lançamento no Caixa</button>
+          </form>
+
+          <div id="caixa-lista-lancamentos" class="space-y-2 pt-2"></div>
+        </div>
+
       </section>
 
       <!-- =================================================================
@@ -1272,6 +1382,32 @@
                     class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
                   />
                 </div>
+
+                <div>
+                  <label for="ConfigDepreciacaoKm" class="block text-xs font-semibold text-slate-600 mb-1">
+                    Depreciação (R$/km • opcional)
+                  </label>
+                  <input
+                    type="text"
+                    id="ConfigDepreciacaoKm"
+                    inputmode="decimal"
+                    value="0"
+                    class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label for="ConfigHodometroAtual" class="block text-xs font-semibold text-slate-600 mb-1">
+                    Hodômetro Atual (km)
+                  </label>
+                  <input
+                    type="text"
+                    id="ConfigHodometroAtual"
+                    inputmode="decimal"
+                    value="0"
+                    class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1283,6 +1419,87 @@
               Salvar Configurações
             </button>
           </form>
+        </div>
+
+        <!-- Frota / Múltiplos Veículos -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800">Meus Veículos (Multi-Veículos)</h3>
+          <div id="lista-veiculos-frota" class="flex flex-wrap gap-2"></div>
+          <form id="form-novo-veiculo" class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100" novalidate>
+            <div>
+              <label for="NovoVeiculoModelo" class="block text-[11px] font-semibold text-slate-600 mb-1">Modelo</label>
+              <input type="text" id="NovoVeiculoModelo" placeholder="Ex.: Fiat Argo 1.3" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="NovoVeiculoPlaca" class="block text-[11px] font-semibold text-slate-600 mb-1">Placa (opcional)</label>
+              <input type="text" id="NovoVeiculoPlaca" placeholder="ABC1D23" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs uppercase" />
+            </div>
+            <div>
+              <label for="NovoVeiculoHodometro" class="block text-[11px] font-semibold text-slate-600 mb-1">Hodômetro (km)</label>
+              <input type="text" id="NovoVeiculoHodometro" inputmode="decimal" placeholder="45000" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="NovoVeiculoDepreciacao" class="block text-[11px] font-semibold text-slate-600 mb-1">Depreciação (R$/km)</label>
+              <input type="text" id="NovoVeiculoDepreciacao" inputmode="decimal" placeholder="0,10" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+            </div>
+            <button type="submit" class="col-span-2 btn-tema py-2 rounded-xl text-xs font-bold">Adicionar Veículo</button>
+          </form>
+        </div>
+
+        <!-- Controle de Manutenção Preventiva e Corretiva -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="wrench" class="w-4 h-4 text-[#0A2623]"></i>
+            Manutenção &amp; Alertas Preventivos
+          </h3>
+          <div id="manutencao-alertas" class="space-y-1.5"></div>
+
+          <form id="form-manutencao" class="space-y-2.5 pt-2 border-t border-slate-100" novalidate>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="MntCategoria" class="block text-[11px] font-semibold text-slate-600 mb-1">Categoria</label>
+                <select id="MntCategoria" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="oleo_filtros">Óleo e filtros</option>
+                  <option value="pneus">Pneus</option>
+                  <option value="freios">Freios</option>
+                  <option value="suspensao">Suspensão</option>
+                  <option value="alinhamento">Alinhamento</option>
+                  <option value="bateria">Bateria</option>
+                  <option value="revisoes">Revisões</option>
+                  <option value="documentacao">Documentação</option>
+                  <option value="seguro">Seguro</option>
+                  <option value="outros">Outros serviços</option>
+                </select>
+              </div>
+              <div>
+                <label for="MntData" class="block text-[11px] font-semibold text-slate-600 mb-1">Data</label>
+                <input type="date" id="MntData" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MntHodometro" class="block text-[11px] font-semibold text-slate-600 mb-1">Hodômetro (km)</label>
+                <input type="text" id="MntHodometro" inputmode="decimal" placeholder="Ex.: 52000" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MntValor" class="block text-[11px] font-semibold text-slate-600 mb-1">Valor (R$)</label>
+                <input type="text" id="MntValor" inputmode="decimal" placeholder="Ex.: 280,00" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+              </div>
+              <div class="col-span-2">
+                <label for="MntDescricao" class="block text-[11px] font-semibold text-slate-600 mb-1">Descrição do serviço</label>
+                <input type="text" id="MntDescricao" placeholder="Ex.: Troca de óleo 5W30 + filtro" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MntProximaData" class="block text-[11px] font-semibold text-slate-600 mb-1">Próxima data (opc.)</label>
+                <input type="date" id="MntProximaData" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MntProximaKm" class="block text-[11px] font-semibold text-slate-600 mb-1">Próximo km (opc.)</label>
+                <input type="text" id="MntProximaKm" inputmode="decimal" placeholder="Ex.: 62000" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+            </div>
+            <button type="submit" class="btn-tema w-full py-2.5 rounded-xl text-xs font-bold">Registrar Manutenção</button>
+          </form>
+
+          <div id="manutencao-lista" class="space-y-2 pt-1"></div>
         </div>
 
       </section>
@@ -1416,6 +1633,39 @@
           </form>
         </div>
 
+        <!-- Integrações com Plataformas, Sincronização Opcional e Auditoria -->
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="smartphone" class="w-4 h-4 text-[#0A2623]"></i>
+            Integrações com Plataformas (Transparência)
+          </h3>
+          <div id="config-plataformas-integracao" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="cloud" class="w-4 h-4 text-[#0A2623]"></i>
+            Sincronização Remota (Backend Opcional)
+          </h3>
+          <p id="config-sync-status" class="text-[11px] text-slate-500">Modo 100% local offline ativo.</p>
+          <form id="form-sync-config" class="space-y-2" novalidate>
+            <label for="ConfigSyncUrl" class="block text-[11px] font-semibold text-slate-600">URL do Backend Próprio (HTTPS ou localhost)</label>
+            <input type="url" id="ConfigSyncUrl" placeholder="https://seu-servidor.com ou http://127.0.0.1:8787" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+            <button type="submit" class="btn-tema w-full py-2 rounded-xl text-xs font-bold">Salvar Configuração de Sync</button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i data-lucide="shield" class="w-4 h-4 text-[#0A2623]"></i>
+              Trilha de Auditoria Financeira
+            </h3>
+            <button type="button" onclick="abrirModalOnboarding()" class="text-[11px] font-bold text-[#0A2623] underline">Guia rápido</button>
+          </div>
+          <div id="config-auditoria-lista" class="space-y-1.5"></div>
+        </div>
+
         <button
           type="button"
           onclick="fazerLogout()"
@@ -1424,6 +1674,268 @@
           <i data-lucide="log-out" class="w-4 h-4"></i>
           Trocar / Sair do Perfil
         </button>
+      </section>
+
+      <!-- =================================================================
+           === TELA 6: HISTÓRICO DE OFERTAS ===
+           ================================================================= -->
+      <section id="tela-ofertas" class="hidden space-y-4 animar-entrada" aria-label="Histórico de ofertas">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80">
+          <h2 class="text-base font-extrabold text-[#0A2623]">Histórico de Ofertas</h2>
+          <p class="text-xs text-slate-500">Registro rastreável de ofertas manuais e encaminhadas pelo Android Companion (OCR).</p>
+        </div>
+        <div id="ofertas-lista" class="space-y-2"></div>
+      </section>
+
+      <!-- =================================================================
+           === TELA 7: ABASTECIMENTO E CONSUMO REAL ===
+           ================================================================= -->
+      <section id="tela-abastecimento" class="hidden space-y-4 animar-entrada" aria-label="Abastecimento e consumo">
+        <div id="fuel-resumo-cards" class="grid grid-cols-2 gap-2.5"></div>
+        <div id="fuel-inconsistencias" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3 text-[11px] text-amber-900 space-y-1"></div>
+
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-sm font-extrabold text-[#0A2623] flex items-center gap-2">
+            <i data-lucide="fuel" class="w-4 h-4"></i>
+            Registrar Abastecimento
+          </h2>
+          <form id="form-abastecimento" class="space-y-2.5" novalidate>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="FuelData" class="block text-[11px] font-semibold text-slate-600 mb-1">Data</label>
+                <input type="date" id="FuelData" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="FuelTipo" class="block text-[11px] font-semibold text-slate-600 mb-1">Combustível</label>
+                <select id="FuelTipo" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="Gasolina">Gasolina</option>
+                  <option value="Etanol">Etanol</option>
+                  <option value="GNV">GNV</option>
+                  <option value="Diesel">Diesel</option>
+                  <option value="Elétrico">Elétrico</option>
+                </select>
+              </div>
+              <div class="col-span-2">
+                <label for="FuelPosto" class="block text-[11px] font-semibold text-slate-600 mb-1">Posto</label>
+                <input type="text" id="FuelPosto" placeholder="Ex.: Posto Shell Centro" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="FuelLitros" class="block text-[11px] font-semibold text-slate-600 mb-1">Litros</label>
+                <input type="text" id="FuelLitros" inputmode="decimal" placeholder="Ex.: 32,5" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label for="FuelPrecoLitro" class="block text-[11px] font-semibold text-slate-600 mb-1">Preço / L (R$)</label>
+                <input type="text" id="FuelPrecoLitro" inputmode="decimal" placeholder="Ex.: 5,89" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+              </div>
+              <div>
+                <label for="FuelValorTotal" class="block text-[11px] font-semibold text-slate-600 mb-1">Total (opc. auto)</label>
+                <input type="text" id="FuelValorTotal" inputmode="decimal" placeholder="Automático" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="FuelHodometro" class="block text-[11px] font-semibold text-slate-600 mb-1">Hodômetro (km)</label>
+                <input type="text" id="FuelHodometro" inputmode="decimal" placeholder="Ex.: 51200" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+              </div>
+            </div>
+            <label for="FuelTanqueCheio" class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <input type="checkbox" id="FuelTanqueCheio" checked class="w-4 h-4 accent-[#0A2623]" />
+              Tanque completo (usado para média real km/L)
+            </label>
+            <button type="submit" class="btn-destaque w-full py-2.5 rounded-xl text-xs font-extrabold">Salvar Abastecimento</button>
+          </form>
+        </div>
+
+        <div id="fuel-lista" class="space-y-2"></div>
+      </section>
+
+      <!-- =================================================================
+           === TELA 8: METAS E PLANEJAMENTO MULTI-PERÍODO ===
+           ================================================================= -->
+      <section id="tela-metas" class="hidden space-y-4 animar-entrada" aria-label="Metas e planejamento">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-sm font-extrabold text-[#0A2623] flex items-center gap-2">
+            <i data-lucide="target" class="w-4 h-4"></i>
+            Planejamento de Metas (Diária, Semanal e Mensal)
+          </h2>
+          <form id="form-planejamento-metas" class="grid grid-cols-2 gap-2" novalidate>
+            <div>
+              <label for="PlanMetaDiariaLucro" class="block text-[11px] font-semibold text-slate-600 mb-1">Lucro Diário (R$)</label>
+              <input type="text" id="PlanMetaDiariaLucro" inputmode="decimal" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <div>
+              <label for="PlanMetaDiariaHoras" class="block text-[11px] font-semibold text-slate-600 mb-1">Horas / Dia</label>
+              <input type="text" id="PlanMetaDiariaHoras" inputmode="decimal" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <div>
+              <label for="PlanMetaSemanalLucro" class="block text-[11px] font-semibold text-slate-600 mb-1">Lucro Semanal (R$)</label>
+              <input type="text" id="PlanMetaSemanalLucro" inputmode="decimal" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <div>
+              <label for="PlanMetaSemanalKm" class="block text-[11px] font-semibold text-slate-600 mb-1">KM / Semana</label>
+              <input type="text" id="PlanMetaSemanalKm" inputmode="decimal" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <div>
+              <label for="PlanMetaMensalLucro" class="block text-[11px] font-semibold text-slate-600 mb-1">Lucro Mensal (R$)</label>
+              <input type="text" id="PlanMetaMensalLucro" inputmode="decimal" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <div>
+              <label for="PlanMetaMensalEconomia" class="block text-[11px] font-semibold text-slate-600 mb-1">Economia Mensal (R$)</label>
+              <input type="text" id="PlanMetaMensalEconomia" inputmode="decimal" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold" />
+            </div>
+            <button type="submit" class="col-span-2 btn-destaque py-2.5 rounded-xl text-xs font-extrabold">Salvar Planejamento</button>
+          </form>
+        </div>
+        <div id="metas-planejamento-conteudo" class="space-y-3"></div>
+      </section>
+
+      <!-- =================================================================
+           === TELA 9: RELATÓRIOS COMBINÁVEIS E IMPORTAÇÃO CSV ===
+           ================================================================= -->
+      <section id="tela-relatorios" class="hidden space-y-4 animar-entrada" aria-label="Relatórios combináveis">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-sm font-extrabold text-[#0A2623] flex items-center gap-2">
+            <i data-lucide="file-text" class="w-4 h-4"></i>
+            Relatórios Consolidados (Filtros Combináveis)
+          </h2>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="RelFiltroPeriodo" class="block text-[11px] font-semibold text-slate-600 mb-1">Período</label>
+              <select id="RelFiltroPeriodo" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                <option value="hoje">Hoje</option>
+                <option value="ultimos_7_dias">Últimos 7 dias</option>
+                <option value="ultimos_30_dias" selected>Últimos 30 dias</option>
+                <option value="este_mes">Este mês</option>
+                <option value="mes_anterior">Mês anterior</option>
+                <option value="tudo">Ver tudo</option>
+              </select>
+            </div>
+            <div>
+              <label for="RelFiltroPlataforma" class="block text-[11px] font-semibold text-slate-600 mb-1">Plataforma</label>
+              <select id="RelFiltroPlataforma" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                <option value="todas">Todas</option>
+                <option value="Uber">Uber</option>
+                <option value="99">99</option>
+                <option value="InDrive">InDrive</option>
+                <option value="Particular">Particular</option>
+              </select>
+            </div>
+            <div>
+              <label for="RelFiltroVeiculo" class="block text-[11px] font-semibold text-slate-600 mb-1">Veículo</label>
+              <select id="RelFiltroVeiculo" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                <option value="todos">Todos os veículos</option>
+              </select>
+            </div>
+            <div>
+              <label for="RelFiltroEscopo" class="block text-[11px] font-semibold text-slate-600 mb-1">Escopo Caixa</label>
+              <select id="RelFiltroEscopo" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                <option value="todos">Operacional + Pessoal</option>
+                <option value="operacional">Somente Operacional</option>
+                <option value="pessoal">Somente Pessoal</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="relatorio-resultado-box"></div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="exportarRelatorioConsolidadoCSVUI()" class="btn-tema py-2.5 rounded-xl text-xs font-bold">Exportar Relatório CSV</button>
+            <label for="input-importar-csv" class="cursor-pointer py-2.5 rounded-xl text-xs font-bold text-center bg-slate-100 border border-slate-200 text-slate-800">Importar Corridas CSV</label>
+            <input type="file" id="input-importar-csv" accept=".csv,text/csv" class="hidden" />
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           === TELA 10: MAPAS E INTELIGÊNCIA GEOGRÁFICA ===
+           ================================================================= -->
+      <section id="tela-mapas" class="hidden space-y-4 animar-entrada" aria-label="Mapas e regiões">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-sm font-extrabold text-[#0A2623] flex items-center gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4"></i>
+            Inteligência Geográfica (Somente Dados Autorizados)
+          </h2>
+
+          <label for="MapaConsentimentoGPS" class="flex items-center gap-2 text-xs font-semibold text-slate-700 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+            <input type="checkbox" id="MapaConsentimentoGPS" onchange="alternarConsentimentoGPSUI()" class="w-4 h-4 accent-[#0A2623]" />
+            Autorizar captura pontual da minha localização GPS quando eu solicitar
+          </label>
+
+          <div id="mapa-visualizacao-box"></div>
+
+          <form id="form-mapa-registro" class="space-y-2.5 pt-2 border-t border-slate-100" novalidate>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="MapaOrigem" class="block text-[11px] font-semibold text-slate-600 mb-1">Origem (bairro/região)</label>
+                <input type="text" id="MapaOrigem" placeholder="Ex.: Centro" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MapaDestino" class="block text-[11px] font-semibold text-slate-600 mb-1">Destino</label>
+                <input type="text" id="MapaDestino" placeholder="Ex.: Aeroporto" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MapaPlataforma" class="block text-[11px] font-semibold text-slate-600 mb-1">Plataforma</label>
+                <select id="MapaPlataforma" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs">
+                  <option value="Uber">Uber</option>
+                  <option value="99">99</option>
+                  <option value="InDrive">InDrive</option>
+                  <option value="Particular">Particular</option>
+                </select>
+              </div>
+              <div>
+                <label for="MapaValor" class="block text-[11px] font-semibold text-slate-600 mb-1">Valor (R$)</label>
+                <input type="text" id="MapaValor" inputmode="decimal" placeholder="Ex.: 32,00" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MapaLucro" class="block text-[11px] font-semibold text-slate-600 mb-1">Lucro (R$)</label>
+                <input type="text" id="MapaLucro" inputmode="decimal" placeholder="Ex.: 21,50" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MapaDistancia" class="block text-[11px] font-semibold text-slate-600 mb-1">Distância (km)</label>
+                <input type="text" id="MapaDistancia" inputmode="decimal" placeholder="Ex.: 11,0" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MapaLatOrigem" class="block text-[11px] font-semibold text-slate-600 mb-1">Lat. Origem (opc.)</label>
+                <input type="text" id="MapaLatOrigem" inputmode="decimal" placeholder="Opcional" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <label for="MapaLngOrigem" class="block text-[11px] font-semibold text-slate-600 mb-1">Lng. Origem (opc.)</label>
+                <input type="text" id="MapaLngOrigem" inputmode="decimal" placeholder="Opcional" class="input-tema w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="preencherGPSAtualNoMapaUI()" class="py-2 rounded-xl text-xs font-bold bg-slate-100 border border-slate-200 text-slate-800">Usar GPS Atual</button>
+              <button type="submit" class="btn-destaque py-2 rounded-xl text-xs font-extrabold">Salvar Registro</button>
+            </div>
+          </form>
+
+          <div id="mapa-regioes-lista" class="space-y-2 pt-2"></div>
+        </div>
+      </section>
+
+      <!-- =================================================================
+           === TELA 11: ASSISTENTE DE INTELIGÊNCIA FINANCEIRA ===
+           ================================================================= -->
+      <section id="tela-assistente" class="hidden space-y-4 animar-entrada" aria-label="Assistente de inteligência financeira">
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
+          <h2 class="text-sm font-extrabold text-[#0A2623] flex items-center gap-2">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+            Assistente Financeiro (Análise Determinística Local)
+          </h2>
+          <div id="assistente-diagnostico" class="space-y-2"></div>
+
+          <div class="flex flex-wrap gap-1.5 pt-1">
+            <button type="button" onclick="aplicarPerguntaRapidaAssistente('Qual plataforma rende mais?')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">Melhor plataforma?</button>
+            <button type="button" onclick="aplicarPerguntaRapidaAssistente('Como estão meus custos e combustível?')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">Análise de custos?</button>
+            <button type="button" onclick="aplicarPerguntaRapidaAssistente('Qual meta sugerida e ponto de equilíbrio?')" class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">Sugerir metas?</button>
+          </div>
+
+          <form id="form-assistente" class="flex gap-2" novalidate>
+            <label for="AssistentePergunta" class="sr-only">Pergunte sobre seu histórico financeiro</label>
+            <input type="text" id="AssistentePergunta" placeholder="Pergunte sobre lucro, custos, metas..." class="input-tema flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+            <button type="submit" class="btn-tema px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Perguntar</button>
+          </form>
+
+          <div id="assistente-resposta-box" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3"></div>
+        </div>
       </section>
 
     </main>
@@ -1721,6 +2233,32 @@
     </div>
 
     <!-- =====================================================================
+         === MODAL: ONBOARDING E GUIA DE UTILIZAÇÃO ===
+         ===================================================================== -->
+    <div
+      id="modal-onboarding"
+      class="hidden fixed inset-0 z-50 bg-slate-900/60 items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-modal-onboarding"
+    >
+      <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl animar-modal space-y-3">
+        <h3 id="titulo-modal-onboarding" class="text-base font-extrabold text-[#0A2623]">
+          Guia Rápido — Compensa Rodar?
+        </h3>
+        <ol class="text-xs text-slate-700 space-y-1.5 list-decimal pl-4">
+          <li><strong>Veículo &amp; Custos:</strong> configure combustível, consumo, depreciação e despesas fixas (fonte única do simulador).</li>
+          <li><strong>Abastecimento &amp; Manutenção:</strong> registre tanques cheios e revisões para atualizar consumo real, alertas e fluxo de caixa sem duplicidade.</li>
+          <li><strong>Simulador &amp; OCR Android:</strong> avalie ofertas em segundos e conclua viagens realizadas para alimentar o Dashboard e Relatórios.</li>
+          <li><strong>Metas, Mapas &amp; Assistente:</strong> acompanhe projeções estimadas, regiões registradas e análises locais 100% offline.</li>
+        </ol>
+        <button type="button" onclick="concluirOnboarding()" class="btn-destaque w-full py-2.5 rounded-xl text-xs font-extrabold">
+          Entendi, começar!
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================================================
          === SNACKBAR / TOAST (NOTIFICAÇÃO FLUTUANTE) ===
          ===================================================================== -->
     <div
@@ -1735,13 +2273,28 @@
 
   </div>
 
-  <!-- Módulos JavaScript Vanilla ES6+ -->
+  <!-- Módulos JavaScript Vanilla ES6+ (Arquitetura em Camadas) -->
+  <script src="./src/domain/money.js"></script>
+  <script src="./src/domain/entities.js"></script>
   <script src="./storage.js"></script>
+  <script src="./src/infrastructure/storage-v3.js"></script>
   <script src="./auth.js"></script>
   <script src="./expenses.js"></script>
   <script src="./calculator.js"></script>
   <script src="./analytics.js"></script>
+  <script src="./src/domain/fuel.js"></script>
+  <script src="./src/domain/maintenance.js"></script>
+  <script src="./src/domain/cashflow.js"></script>
+  <script src="./src/domain/financial-engine.js"></script>
+  <script src="./src/domain/goals.js"></script>
+  <script src="./src/domain/reports.js"></script>
+  <script src="./src/domain/maps.js"></script>
+  <script src="./src/domain/assistant.js"></script>
+  <script src="./src/infrastructure/platform-adapters.js"></script>
+  <script src="./src/infrastructure/sync-client.js"></script>
+  <script src="./src/application/platform-service.js"></script>
   <script src="./dashboard.js"></script>
+  <script src="./src/presentation/platform-ui.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

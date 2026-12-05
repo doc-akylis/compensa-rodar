@@ -20,7 +20,8 @@ object OfferTextParser {
 
     private data class MetricMatch(
         val value: Double,
-        val context: String
+        val context: String,
+        val startIndex: Int
     )
 
     private val currencyRegex = Regex(
@@ -31,7 +32,7 @@ object OfferTextParser {
     private val rateSuffixRegex = Regex("""^\s*(?:/\s*(?:km|h|hr|hora|min)|por\s+(?:km|hora))""", RegexOption.IGNORE_CASE)
 
     private val hoursMinsRegex = Regex(
-        """(\d+)\s*(?:h|hr|hrs|horas?)\s*(?:(\d{1,2})\s*(?:min|mins|minutos?|m(?![a-zA-Z0-9])))?""",
+        """(\d+)\s*(?:h|hr|hrs|horas?)\s*(?:(\d{1,2})\s*(?:min|mins|minutos?|m(?![a-zA-Z0-9]))|(\d{1,2})(?![a-zA-Z0-9.,]|\s*(?:km|quil[oô]metros?|metros?|m\b|r\$|rs\b)))?""",
         RegexOption.IGNORE_CASE
     )
 
@@ -253,11 +254,12 @@ object OfferTextParser {
 
         for (m in hoursMinsRegex.findAll(text)) {
             val hours = m.groupValues[1].toIntOrNull() ?: continue
-            val mins = if (m.groupValues[2].isNotEmpty()) m.groupValues[2].toIntOrNull() ?: 0 else 0
+            val rawMins = m.groupValues[2].ifEmpty { m.groupValues[3] }
+            val mins = if (rawMins.isNotEmpty()) rawMins.toIntOrNull() ?: 0 else 0
             val totalMin = hours * 60 + mins
             if (totalMin in 1..600) {
                 val ctx = surroundingLowerContext(text, m.range)
-                matches.add(MetricMatch(totalMin.toDouble(), ctx))
+                matches.add(MetricMatch(totalMin.toDouble(), ctx, m.range.first))
                 occupiedRanges.add(m.range)
             } else {
                 warnings.add("Tempo fora da faixa esperada ignorado.")
@@ -280,12 +282,13 @@ object OfferTextParser {
                 continue
             }
             val ctx = surroundingLowerContext(textWithoutCompound, m.range)
-            matches.add(MetricMatch(parsed, ctx))
+            matches.add(MetricMatch(parsed, ctx, m.range.first))
             for (i in m.range) {
                 maskedBuilder.setCharAt(i, ' ')
             }
         }
 
+        matches.sortBy { it.startIndex }
         return matches to maskedBuilder.toString()
     }
 
@@ -309,7 +312,7 @@ object OfferTextParser {
                 continue
             }
             val ctx = surroundingLowerContext(text, m.range)
-            matches.add(MetricMatch(km, ctx))
+            matches.add(MetricMatch(km, ctx, m.range.first))
         }
         return matches
     }

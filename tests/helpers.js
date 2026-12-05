@@ -118,12 +118,27 @@ function criarAmbienteApp(storagePersonalizado) {
   });
 
   const arquivos = [
+    'src/domain/money.js',
+    'src/domain/entities.js',
     'storage.js',
+    'src/infrastructure/storage-v3.js',
     'auth.js',
     'expenses.js',
     'calculator.js',
     'analytics.js',
-    'dashboard.js'
+    'src/domain/fuel.js',
+    'src/domain/maintenance.js',
+    'src/domain/cashflow.js',
+    'src/domain/financial-engine.js',
+    'src/domain/goals.js',
+    'src/domain/reports.js',
+    'src/domain/maps.js',
+    'src/domain/assistant.js',
+    'src/infrastructure/platform-adapters.js',
+    'src/infrastructure/sync-client.js',
+    'src/application/platform-service.js',
+    'dashboard.js',
+    'src/presentation/platform-ui.js'
   ];
 
   for (const arquivo of arquivos) {
@@ -131,6 +146,10 @@ function criarAmbienteApp(storagePersonalizado) {
     contexto.module = { exports: {} };
     vm.runInContext(codigo, contexto, { filename: arquivo });
     Object.assign(api, contexto.module.exports);
+    // Expõe símbolos do módulo no escopo global do contexto (como <script> no navegador)
+    if (contexto.window && typeof contexto.window === 'object') {
+      Object.assign(contexto, contexto.module.exports);
+    }
   }
 
   return api;

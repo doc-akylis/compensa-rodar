@@ -176,4 +176,32 @@ class OfferTextParserTest {
         assertTrue(decoded.contains("\"tempoEmbarqueMin\":4"))
         assertTrue(decoded.contains("\"conferido\":true"))
     }
+
+    @Test
+    fun toleratesOcrTypoRsThousandsAndVerboseMeters() {
+        val text = """
+            Particular
+            RS 1.250,50
+            750 metros até embarque • 5 minutos
+            120 km • 1h20
+        """.trimIndent()
+
+        val result = OfferTextParser.parse(text)
+        assertTrue(result.isLikelyOffer)
+        assertEquals("Particular", result.platform)
+        assertEquals(1250.50, result.fareBrl!!, 0.001)
+        assertEquals(0.75, result.pickupDistanceKm!!, 0.001)
+        assertEquals(120.0, result.tripDistanceKm!!, 0.001)
+        assertEquals(5, result.pickupTimeMin)
+        assertEquals(80, result.tripTimeMin)
+    }
+
+    @Test
+    fun rejectsIsolatedPriceWithoutRideContextAndZeroValues() {
+        val isolated = OfferTextParser.parse("Plano mensal\nR$ 49,90\nRenovação automática")
+        assertFalse(isolated.isLikelyOffer)
+
+        val zeroFare = OfferTextParser.parse("Uber\nR$ 0,00\n4 km • 10 min")
+        assertFalse(zeroFare.isLikelyOffer)
+    }
 }
