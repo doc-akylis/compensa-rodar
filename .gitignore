@@ -27,3 +27,4 @@ android-companion/local.properties
 backend/data/
 .env
 .env.*
+!.env.example

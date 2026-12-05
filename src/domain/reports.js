@@ -156,8 +156,8 @@
       ['Corridas', 'Faturamento Bruto (R$)', r.faturamentoBruto.toFixed(2), 'Somente corridas concluídas'],
       ['Corridas', 'Taxas das Plataformas (R$)', r.taxasPlataformas.toFixed(2), 'Descontadas nas viagens'],
       ['Corridas', 'Faturamento após Taxas (R$)', r.faturamentoAposTaxas.toFixed(2), 'Receita líquida'],
-      ['Corridas', 'Despesas Operacionais Corridas (R$)', r.despesasOperacionais.toFixed(2), 'Combustível + manutenção + pneus + fixo'],
-      ['Corridas', 'Lucro Líquido Corridas (R$)', r.lucroLiquido.toFixed(2), p && p.realizadoCorridas.margemLiquidaPct !== null ? `Margem: ${p.realizadoCorridas.margemLiquidaPct}%` : 'Sem margem']
+      ['Corridas', 'Custos Alocados nas Corridas (Est./km) (R$)', r.despesasOperacionais.toFixed(2), 'Combustível + reserva manutenção + pneus + depreciação + rateio fixo (não somar com caixa)'],
+      ['Corridas', 'Lucro Líquido Corridas (Alocação/km) (R$)', r.lucroLiquido.toFixed(2), p && p.realizadoCorridas.margemLiquidaPct !== null ? `Margem: ${p.realizadoCorridas.margemLiquidaPct}%` : 'Sem margem']
     ];
 
     if (p && p.realizadoOperacional) {

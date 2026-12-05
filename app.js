@@ -646,6 +646,23 @@ document.addEventListener('DOMContentLoaded', () => {
   bindSubmit('form-mapa-registro', typeof salvarFormularioMapa === 'function' ? salvarFormularioMapa : null);
   bindSubmit('form-assistente', typeof enviarPerguntaAssistenteUI === 'function' ? enviarPerguntaAssistenteUI : null);
   bindSubmit('form-sync-config', typeof salvarConfigSyncUI === 'function' ? salvarConfigSyncUI : null);
+  bindSubmit('form-supabase-auth', typeof submeterAuthSupabaseUI === 'function' ? submeterAuthSupabaseUI : null);
+  bindSubmit('form-supabase-config', typeof salvarConfigSupabaseUI === 'function' ? salvarConfigSupabaseUI : null);
+
+  if (typeof registrarOuvinteAuthSupabase === 'function' && typeof renderizarEstadoSupabaseUI === 'function') {
+    registrarOuvinteAuthSupabase(() => renderizarEstadoSupabaseUI());
+  }
+  if (typeof registrarOuvinteEstadoSync === 'function' && typeof renderizarEstadoSupabaseUI === 'function') {
+    registrarOuvinteEstadoSync(() => renderizarEstadoSupabaseUI());
+  }
+  if (typeof inicializarMonitorConectividadeSync === 'function') {
+    inicializarMonitorConectividadeSync();
+  }
+  if (typeof inicializarSessaoSupabase === 'function') {
+    inicializarSessaoSupabase().then(() => {
+      if (typeof renderizarEstadoSupabaseUI === 'function') renderizarEstadoSupabaseUI();
+    });
+  }
 
   const inputCsv = document.getElementById('input-importar-csv');
   if (inputCsv && typeof importarCSVCorridasUI === 'function') {

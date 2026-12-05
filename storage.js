@@ -250,17 +250,25 @@ function parseNumeroBR(valor) {
   const temPonto = limpo.includes('.');
 
   if (temVirgula && temPonto) {
-    if (!/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(limpo)) {
+    if (/^[+-]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(limpo)) {
+      normalizado = limpo.replace(/\./g, '').replace(',', '.');
+    } else if (/^[+-]?\d{1,3}(,\d{3})+(\.\d+)?$/.test(limpo)) {
+      normalizado = limpo.replace(/,/g, '');
+    } else {
       return { valido: false, vazio: false, valor: null };
     }
-    normalizado = limpo.replace(/\./g, '').replace(',', '.');
   } else if (temVirgula) {
-    if (!/^[+-]?\d+(,\d+)?$/.test(limpo)) {
+    if (/^[+-]?\d{1,3}(,\d{3}){2,}$/.test(limpo)) {
+      normalizado = limpo.replace(/,/g, '');
+    } else if (/^[+-]?\d+(,\d+)?$/.test(limpo)) {
+      normalizado = limpo.replace(',', '.');
+    } else {
       return { valido: false, vazio: false, valor: null };
     }
-    normalizado = limpo.replace(',', '.');
   } else {
-    if (!/^[+-]?\d+(\.\d+)?$/.test(limpo)) {
+    if (/^[+-]?\d{1,3}(\.\d{3}){2,}$/.test(limpo)) {
+      normalizado = limpo.replace(/\./g, '');
+    } else if (!/^[+-]?\d+(\.\d+)?$/.test(limpo)) {
       return { valido: false, vazio: false, valor: null };
     }
   }

@@ -25,12 +25,28 @@
       ? entrada.origemContabil
       : 'manual';
 
-    const data =
-      typeof entrada.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entrada.data.trim())
-        ? entrada.data.trim()
-        : typeof dataHojeLocalYYYYMMDD === 'function'
-        ? dataHojeLocalYYYYMMDD()
-        : new Date().toISOString().slice(0, 10);
+    const dataBruta =
+      entrada.data !== undefined && entrada.data !== null ? String(entrada.data).trim() : '';
+    const validarData = (s) => {
+      if (typeof validarDataYYYYMMDD === 'function') return validarDataYYYYMMDD(s);
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      if (!m) return false;
+      const a = Number(m[1]), mes = Number(m[2]), d = Number(m[3]);
+      const dt = new Date(a, mes - 1, d);
+      return dt.getFullYear() === a && dt.getMonth() === mes - 1 && dt.getDate() === d;
+    };
+    let data;
+    if (!dataBruta) {
+      data =
+        typeof dataHojeLocalYYYYMMDD === 'function'
+          ? dataHojeLocalYYYYMMDD()
+          : new Date().toISOString().slice(0, 10);
+    } else if (!validarData(dataBruta)) {
+      erros.push('Data do lançamento inválida no calendário (use AAAA-MM-DD real).');
+      data = dataBruta;
+    } else {
+      data = dataBruta;
+    }
 
     const ler = (v) =>
       typeof lerNumeroDominio === 'function'

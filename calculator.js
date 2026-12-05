@@ -307,10 +307,12 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
       custoCombustivel: 0,
       custoManutencao: 0,
       custoPneus: 0,
+      custoDepreciacao: 0,
       rateioCustoFixo: 0,
       modeloRateio: custosKm.modeloRateio,
       custoTotal: 0,
       lucroLiquido: 0,
+      margemPercentual: null,
       liquidoKm: 0,
       ganhoHora: 0,
       metaKm,
@@ -404,10 +406,12 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
       custoCombustivel: 0,
       custoManutencao: 0,
       custoPneus: 0,
+      custoDepreciacao: 0,
       rateioCustoFixo: 0,
       modeloRateio: custosKm.modeloRateio,
       custoTotal: 0,
       lucroLiquido: 0,
+      margemPercentual: null,
       liquidoKm: 0,
       ganhoHora: 0,
       metaKm,
@@ -418,29 +422,100 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
     };
   }
 
-  // Cálculo da receita líquida da plataforma (sem dupla contagem!)
-  const valorTaxaPercentual =
-    modoValor === 'bruto' ? valorInformado * (taxaPercentualAplicada / 100) : 0;
-  const valorTaxa =
-    modoValor === 'bruto' ? valorTaxaPercentual + taxaFixaAplicada : 0;
-  const receitaConsiderada = valorInformado - valorTaxa;
+  // Cálculo da receita líquida da plataforma em centavos exatos HALF_UP (sem dupla contagem!)
+  const paraCents = (v) =>
+    typeof paraCentavos === 'function' ? paraCentavos(v) : Math.round(Number(v || 0) * 100);
+  const deCents = (c) =>
+    typeof deCentavos === 'function' ? deCentavos(c) : Number((Number(c || 0) / 100).toFixed(2));
+  const halfUp = (v, casas = 2) =>
+    typeof arredondarHalfUp === 'function' ? arredondarHalfUp(v, casas) : Number(Number(v || 0).toFixed(casas));
 
-  // Custos operacionais (combustível + manutenção + pneus + depreciação + único modelo de rateio fixo)
-  const custoCombustivel = distanciaTotal * custosKm.combustivelKm;
-  const custoManutencao = distanciaTotal * custosKm.manutencaoKm;
-  const custoPneus = distanciaTotal * custosKm.pneusKm;
-  const custoDepreciacao = distanciaTotal * (custosKm.depreciacaoKm || 0);
-  const rateioCustoFixo =
+  const valorInformadoCents = paraCents(valorInformado);
+  const taxaPctCents =
+    modoValor === 'bruto'
+      ? typeof aplicarPercentualCentavos === 'function'
+        ? aplicarPercentualCentavos(valorInformadoCents, taxaPercentualAplicada)
+        : paraCents(valorInformado * (taxaPercentualAplicada / 100))
+      : 0;
+  const taxaFixaCents = modoValor === 'bruto' ? paraCents(taxaFixaAplicada) : 0;
+  const valorTaxaCents = modoValor === 'bruto' ? (taxaPctCents || 0) + (taxaFixaCents || 0) : 0;
+
+  if (modoValor === 'bruto' && valorTaxaCents > valorInformadoCents) {
+    const msgTaxa = 'A taxa total da plataforma não pode exceder o valor bruto da corrida.';
+    return {
+      valido: false,
+      prontoParaSalvar: false,
+      erros: [msgTaxa],
+      motivos: [msgTaxa],
+      plataforma,
+      modoValor,
+      valorInformado: deCents(valorInformadoCents),
+      taxaPercentual: taxaPercentualAplicada,
+      taxaFixa: taxaFixaAplicada,
+      valorTaxa: deCents(valorTaxaCents),
+      receitaConsiderada: 0,
+      valorBruto: deCents(valorInformadoCents),
+      kmEmbarque,
+      kmViagem,
+      kmAdicional,
+      distanciaTotal,
+      tempoEmbarqueMin,
+      tempoViagemMin,
+      tempoAdicionalMin,
+      tempoTotalMin,
+      tempoMin: tempoTotalMin,
+      custoCombustivel: 0,
+      custoManutencao: 0,
+      custoPneus: 0,
+      custoDepreciacao: 0,
+      rateioCustoFixo: 0,
+      modeloRateio: custosKm.modeloRateio,
+      custoTotal: 0,
+      lucroLiquido: 0,
+      margemPercentual: null,
+      liquidoKm: 0,
+      ganhoHora: 0,
+      metaKm,
+      metaHora,
+      atingiuMetaKm: false,
+      atingiuMetaHora: false,
+      veredito: 'invalido'
+    };
+  }
+
+  const receitaConsideradaCents = valorInformadoCents - valorTaxaCents;
+  const valorInformadoExato = deCents(valorInformadoCents);
+  const valorTaxa = deCents(valorTaxaCents);
+  const receitaConsiderada = deCents(receitaConsideradaCents);
+
+  // Custos operacionais em centavos HALF_UP (combustível + manutenção + pneus + depreciação + rateio fixo)
+  const custoCombustivelCents = paraCents(distanciaTotal * custosKm.combustivelKm);
+  const custoManutencaoCents = paraCents(distanciaTotal * custosKm.manutencaoKm);
+  const custoPneusCents = paraCents(distanciaTotal * custosKm.pneusKm);
+  const custoDepreciacaoCents = paraCents(distanciaTotal * (custosKm.depreciacaoKm || 0));
+  const rateioCustoFixoCents = paraCents(
     custosKm.modeloRateio === 'por_hora'
       ? (tempoTotalMin / 60) * custosKm.fixoHora
-      : distanciaTotal * custosKm.fixoKm;
+      : distanciaTotal * custosKm.fixoKm
+  );
+  const custoTotalCents =
+    custoCombustivelCents +
+    custoManutencaoCents +
+    custoPneusCents +
+    custoDepreciacaoCents +
+    rateioCustoFixoCents;
+  const lucroLiquidoCents = receitaConsideradaCents - custoTotalCents;
 
-  const custoTotal =
-    custoCombustivel + custoManutencao + custoPneus + custoDepreciacao + rateioCustoFixo;
+  const custoCombustivel = deCents(custoCombustivelCents);
+  const custoManutencao = deCents(custoManutencaoCents);
+  const custoPneus = deCents(custoPneusCents);
+  const custoDepreciacao = deCents(custoDepreciacaoCents);
+  const rateioCustoFixo = deCents(rateioCustoFixoCents);
+  const custoTotal = deCents(custoTotalCents);
+  const lucroLiquido = deCents(lucroLiquidoCents);
 
-  const lucroLiquido = receitaConsiderada - custoTotal;
   const margemPercentual =
-    receitaConsiderada > 0 ? Number(((lucroLiquido / receitaConsiderada) * 100).toFixed(2)) : null;
+    receitaConsideradaCents > 0 ? halfUp((lucroLiquidoCents / receitaConsideradaCents) * 100, 2) : null;
   const liquidoKm = distanciaTotal > 0 ? lucroLiquido / distanciaTotal : 0;
   const ganhoHora = tempoTotalMin > 0 ? (lucroLiquido / tempoTotalMin) * 60 : 0;
 
@@ -498,7 +573,7 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
     motivos,
     plataforma,
     modoValor,
-    valorInformado,
+    valorInformado: valorInformadoExato,
     taxaPercentual: taxaPercentualAplicada,
     taxaFixa: taxaFixaAplicada,
     valorTaxa,
@@ -558,6 +633,15 @@ function calcularResultadoRealizado(dadosReais, config, opcoes = {}) {
   if (!pTaxa.valido || pTaxa.valor < 0) {
     erros.push('A taxa descontada deve ser maior ou igual a zero.');
   }
+  if (
+    pValorRecebido.valido &&
+    !pValorRecebido.vazio &&
+    pTaxa.valido &&
+    !pTaxa.vazio &&
+    pTaxa.valor > pValorRecebido.valor
+  ) {
+    erros.push('A taxa descontada não pode exceder o valor recebido da corrida.');
+  }
   if (!pDistancia.valido || pDistancia.vazio || pDistancia.valor <= 0) {
     erros.push('Informe a distância efetivamente percorrida (> 0 km).');
   }
@@ -569,35 +653,87 @@ function calcularResultadoRealizado(dadosReais, config, opcoes = {}) {
     return { valido: false, erros };
   }
 
-  const valorRecebido = Number(pValorRecebido.valor.toFixed(2));
-  const taxaDescontada = Number((pTaxa.valor || 0).toFixed(2));
-  const receitaLiquida = Number((valorRecebido - taxaDescontada).toFixed(2));
-  const distanciaPercorrida = Number(pDistancia.valor.toFixed(2));
-  const tempoUtilizadoMin = Math.round(pTempo.valor);
+  const paraCents = (v) =>
+    typeof paraCentavos === 'function' ? paraCentavos(v) : Math.round(Number(v || 0) * 100);
+  const deCents = (c) =>
+    typeof deCentavos === 'function' ? deCentavos(c) : Number((Number(c || 0) / 100).toFixed(2));
+  const halfUp = (v, casas = 2) =>
+    typeof arredondarHalfUp === 'function' ? arredondarHalfUp(v, casas) : Number(Number(v || 0).toFixed(casas));
 
-  const custoCombustivel = Number((distanciaPercorrida * custosKm.combustivelKm).toFixed(2));
-  const custoManutencao = Number((distanciaPercorrida * custosKm.manutencaoKm).toFixed(2));
-  const custoPneus = Number((distanciaPercorrida * custosKm.pneusKm).toFixed(2));
-  const custoDepreciacao = Number((distanciaPercorrida * (custosKm.depreciacaoKm || 0)).toFixed(2));
-  const rateioCustoFixo = Number(
-    (
-      custosKm.modeloRateio === 'por_hora'
-        ? (tempoUtilizadoMin / 60) * custosKm.fixoHora
-        : distanciaPercorrida * custosKm.fixoKm
-    ).toFixed(2)
+  const valorRecebidoCents = paraCents(pValorRecebido.valor);
+  const taxaDescontadaCents = paraCents(pTaxa.valor || 0);
+  if (taxaDescontadaCents > valorRecebidoCents) {
+    return {
+      valido: false,
+      erros: ['A taxa descontada não pode exceder o valor recebido da corrida.']
+    };
+  }
+  const receitaLiquidaCents = valorRecebidoCents - taxaDescontadaCents;
+
+  const valorRecebido = deCents(valorRecebidoCents);
+  const taxaDescontada = deCents(taxaDescontadaCents);
+  const receitaLiquida = deCents(receitaLiquidaCents);
+  const distanciaPercorrida = halfUp(pDistancia.valor, 2);
+  // Preserva tempo fracionário (ex.: 12,5 min ou 0,5 min) sem truncar 0,4 min para 0
+  const tempoUtilizadoMin = halfUp(pTempo.valor, 2);
+  if (!tempoUtilizadoMin || tempoUtilizadoMin <= 0) {
+    return { valido: false, erros: ['Informe o tempo efetivamente utilizado (> 0 min).'] };
+  }
+
+  const custoCombustivelCents = paraCents(distanciaPercorrida * custosKm.combustivelKm);
+  const custoManutencaoCents = paraCents(distanciaPercorrida * custosKm.manutencaoKm);
+  const custoPneusCents = paraCents(distanciaPercorrida * custosKm.pneusKm);
+  const custoDepreciacaoCents = paraCents(distanciaPercorrida * (custosKm.depreciacaoKm || 0));
+  const rateioCustoFixoCents = paraCents(
+    custosKm.modeloRateio === 'por_hora'
+      ? (tempoUtilizadoMin / 60) * custosKm.fixoHora
+      : distanciaPercorrida * custosKm.fixoKm
   );
-  const custoTotal = Number(
-    (custoCombustivel + custoManutencao + custoPneus + custoDepreciacao + rateioCustoFixo).toFixed(2)
-  );
-  const lucroLiquido = Number((receitaLiquida - custoTotal).toFixed(2));
+  const custoTotalCents =
+    custoCombustivelCents +
+    custoManutencaoCents +
+    custoPneusCents +
+    custoDepreciacaoCents +
+    rateioCustoFixoCents;
+  const lucroLiquidoCents = receitaLiquidaCents - custoTotalCents;
+
+  const custoCombustivel = deCents(custoCombustivelCents);
+  const custoManutencao = deCents(custoManutencaoCents);
+  const custoPneus = deCents(custoPneusCents);
+  const custoDepreciacao = deCents(custoDepreciacaoCents);
+  const rateioCustoFixo = deCents(rateioCustoFixoCents);
+  const custoTotal = deCents(custoTotalCents);
+  const lucroLiquido = deCents(lucroLiquidoCents);
+
   const margemPercentual =
-    receitaLiquida > 0 ? Number(((lucroLiquido / receitaLiquida) * 100).toFixed(2)) : null;
+    receitaLiquidaCents > 0 ? halfUp((lucroLiquidoCents / receitaLiquidaCents) * 100, 2) : null;
   const liquidoKm =
-    distanciaPercorrida > 0 ? Number((lucroLiquido / distanciaPercorrida).toFixed(2)) : 0;
+    distanciaPercorrida > 0 ? halfUp(lucroLiquido / distanciaPercorrida, 2) : 0;
   const ganhoHora =
-    tempoUtilizadoMin > 0
-      ? Number(((lucroLiquido / tempoUtilizadoMin) * 60).toFixed(2))
-      : 0;
+    tempoUtilizadoMin > 0 ? halfUp((lucroLiquido / tempoUtilizadoMin) * 60, 2) : 0;
+
+  const cfgRef = config && typeof config === 'object' ? config : {};
+  const parametrosSnapshot = {
+    modeloVeiculo: cfgRef.modelo || '',
+    precoCombustivel: Number(cfgRef.precoCombustivel || 0),
+    consumoMedio: Number(cfgRef.consumoMedio || 0),
+    reservaManutencaoKm: Number(cfgRef.reservaManutencaoKm || 0),
+    reservaPneusKm: Number(cfgRef.reservaPneusKm || 0),
+    depreciacaoKm: Number(cfgRef.depreciacaoKm || 0),
+    modeloRateio: custosKm.modeloRateio,
+    custoFixoMensal: custosKm.rateio ? Number(custosKm.rateio.totalMensal || 0) : 0,
+    combustivelKm: halfUp(custosKm.combustivelKm, 4),
+    fixoKm: halfUp(custosKm.fixoKm, 4),
+    fixoHora: halfUp(custosKm.fixoHora, 4),
+    variavelKm: halfUp(custosKm.variavelKm, 4),
+    totalKm: halfUp(custosKm.totalKm, 4)
+  };
+
+  const classificacaoContabil = {
+    receita: 'realizada_informada',
+    modoValorInformado: taxaDescontadaCents > 0 ? 'bruto_com_taxa' : 'liquido_direto',
+    custos: 'alocacao_estimada_por_km_no_fechamento'
+  };
 
   return {
     valido: true,
@@ -617,7 +753,9 @@ function calcularResultadoRealizado(dadosReais, config, opcoes = {}) {
     lucroLiquido,
     margemPercentual,
     liquidoKm,
-    ganhoHora
+    ganhoHora,
+    parametrosSnapshot,
+    classificacaoContabil
   };
 }
 

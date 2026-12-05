@@ -328,28 +328,38 @@ function obterFotoPerfilSegura(url) {
 function alternarAbaAuth(aba) {
   const formLogin = document.getElementById('form-login');
   const formRegistro = document.getElementById('form-registro');
+  const painelSupabase = document.getElementById('painel-supabase-auth');
   const tabLogin = document.getElementById('tab-login');
   const tabRegistro = document.getElementById('tab-registro');
+  const tabSupabase = document.getElementById('tab-supabase');
 
   if (!formLogin || !formRegistro || !tabLogin || !tabRegistro) return;
 
+  const ativo =
+    'py-2 rounded-xl text-[11px] font-bold bg-[#0A2623] text-[#3CE393] shadow-sm transition-all';
+  const inativo =
+    'py-2 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-slate-700 transition-all';
+
+  formRegistro.classList.add('hidden');
+  formLogin.classList.add('hidden');
+  if (painelSupabase) painelSupabase.classList.add('hidden');
+
+  tabRegistro.className = inativo;
+  tabLogin.className = inativo;
+  if (tabSupabase) tabSupabase.className = inativo;
+
   if (aba === 'registro') {
-    formLogin.classList.add('hidden');
     formRegistro.classList.remove('hidden');
-
-    tabRegistro.className =
-      'py-2.5 rounded-xl text-xs font-bold bg-[#0A2623] text-[#3CE393] shadow-sm transition-all';
-    tabLogin.className =
-      'py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all';
+    tabRegistro.className = ativo;
+  } else if (aba === 'supabase' && painelSupabase && tabSupabase) {
+    painelSupabase.classList.remove('hidden');
+    tabSupabase.className = ativo;
+    if (typeof renderizarEstadoSupabaseUI === 'function') {
+      renderizarEstadoSupabaseUI();
+    }
   } else {
-    formRegistro.classList.add('hidden');
     formLogin.classList.remove('hidden');
-
-    tabLogin.className =
-      'py-2.5 rounded-xl text-xs font-bold bg-[#0A2623] text-[#3CE393] shadow-sm transition-all';
-    tabRegistro.className =
-      'py-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 transition-all';
-
+    tabLogin.className = ativo;
     renderizarListaPerfisLocais();
   }
 }
@@ -609,6 +619,10 @@ function fazerLogout() {
   const confirmou = window.confirm('Deseja sair deste perfil?');
   if (!confirmou) return;
 
+  const atual = obterUsuarioLogado();
+  if (atual && atual.modoConta === 'supabase' && typeof sairContaSupabase === 'function') {
+    sairContaSupabase();
+  }
   authProviderAtivo.encerrarSessao();
   if (typeof limparCamposSimulador === 'function') {
     limparCamposSimulador();

@@ -1,9 +1,9 @@
 /* ==========================================================================
-   SW.JS — SERVICE WORKER OFFLINE v4 (NETWORK-FIRST COM CACHE SELETIVO)
+   SW.JS — SERVICE WORKER OFFLINE v5 (NETWORK-FIRST COM CACHE SELETIVO)
    ========================================================================== */
 
 const CACHE_PREFIX = 'compensa-rodar-cache-';
-const NOME_CACHE = 'compensa-rodar-cache-v4';
+const NOME_CACHE = 'compensa-rodar-cache-v5';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
@@ -11,6 +11,7 @@ const ARQUIVOS_ESSENCIAIS = [
   './style.css',
   './assets/tailwind.css',
   './assets/icons.js',
+  './assets/vendor/supabase.min.js',
   './src/domain/money.js',
   './src/domain/entities.js',
   './storage.js',
@@ -27,6 +28,10 @@ const ARQUIVOS_ESSENCIAIS = [
   './src/domain/reports.js',
   './src/domain/maps.js',
   './src/domain/assistant.js',
+  './src/infrastructure/supabase-client.js',
+  './src/infrastructure/supabase-auth.js',
+  './src/infrastructure/offline-sync.js',
+  './src/infrastructure/supabase-migration.js',
   './src/infrastructure/platform-adapters.js',
   './src/infrastructure/sync-client.js',
   './src/application/platform-service.js',

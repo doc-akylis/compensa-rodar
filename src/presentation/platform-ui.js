@@ -60,6 +60,7 @@ function renderizarPlataformaV3() {
   renderizarMapasUI(ctx);
   renderizarAssistenteUI(ctx);
   renderizarIntegracoesESyncUI(ctx);
+  renderizarEstadoSupabaseUI();
 }
 
 /* ==========================================================================
@@ -996,6 +997,293 @@ function salvarConfigSyncUI(evento) {
   mostrarSnackBar('Endpoint de backend salvo (HTTPS/localhost). Use seu token de sessão para sincronizar.');
 }
 
+/* ==========================================================================
+   SUPABASE AUTH, CONEXÃO/SYNC, MIGRAÇÃO CONTROLADA E RESOLUÇÃO DE CONFLITOS
+   ========================================================================== */
+
+let planoMigracaoSupabasePendente = null;
+
+const ROTULOS_ESTADO_SYNC = {
+  local_offline: { texto: 'Local/offline', classeBadge: 'bg-slate-100 text-slate-700' },
+  conectado_supabase: { texto: 'Conectado ao Supabase', classeBadge: 'bg-sky-100 text-sky-900' },
+  sincronizando: { texto: 'Sincronizando...', classeBadge: 'bg-indigo-100 text-indigo-900' },
+  sincronizado: { texto: 'Sincronizado', classeBadge: 'bg-emerald-100 text-emerald-900' },
+  conflito_pendente: { texto: 'Conflito pendente', classeBadge: 'bg-amber-100 text-amber-900' },
+  falha_sincronizacao: { texto: 'Falha de sincronização', classeBadge: 'bg-rose-100 text-rose-900' }
+};
+
+function renderizarEstadoSupabaseUI() {
+  const cfg =
+    typeof obterConfigSupabaseAtiva === 'function'
+      ? obterConfigSupabaseAtiva()
+      : { configurado: false, url: '', publishableKey: '' };
+  const auth =
+    typeof obterEstadoAuthSupabase === 'function'
+      ? obterEstadoAuthSupabase()
+      : { configurado: false, autenticado: false, sessaoExpirada: false, usuario: null };
+  const sync =
+    typeof obterResumoEstadoSync === 'function'
+      ? obterResumoEstadoSync()
+      : { estado: 'local_offline', pendentes: 0, conflitosPendentes: 0, ultimaSincronizacaoISO: null, ultimoErro: '' };
+
+  const metaEstado = ROTULOS_ESTADO_SYNC[sync.estado] || ROTULOS_ESTADO_SYNC.local_offline;
+
+  const badgeHeader = document.getElementById('badge-status-sync');
+  if (badgeHeader) {
+    badgeHeader.textContent = metaEstado.texto;
+  }
+
+  const badgePerfil = document.getElementById('supabase-estado-badge');
+  if (badgePerfil) {
+    badgePerfil.textContent = metaEstado.texto;
+    badgePerfil.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${metaEstado.classeBadge}`;
+  }
+
+  const detalheEl = document.getElementById('supabase-estado-detalhe');
+  if (detalheEl) {
+    if (!cfg.configurado) {
+      detalheEl.textContent =
+        'Modo 100% local offline ativo. Nenhum projeto Supabase configurado (nenhum dado remoto fictício exibido).';
+    } else if (auth.sessaoExpirada) {
+      detalheEl.textContent =
+        'Sessão Supabase expirada. Entre novamente na aba Conta Nuvem para retomar a sincronização; seus dados locais seguem preservados.';
+    } else if (!auth.autenticado) {
+      detalheEl.textContent =
+        `Projeto configurado (${cfg.url}), aguardando login em Conta Nuvem (Supabase Auth). Dados locais isolados até autorização explícita.`;
+    } else {
+      const ult = sync.ultimaSincronizacaoISO
+        ? `Última sync: ${new Date(sync.ultimaSincronizacaoISO).toLocaleString('pt-BR')}`
+        : 'Ainda não sincronizado';
+      detalheEl.textContent =
+        `Conta ${auth.usuario.email} • ${ult} • Fila: ${sync.pendentes} pend. • Conflitos: ${sync.conflitosPendentes}${sync.ultimoErro ? ` • ${sync.ultimoErro}` : ''}`;
+    }
+  }
+
+  const avisoAuth = document.getElementById('supabase-auth-aviso');
+  if (avisoAuth) {
+    avisoAuth.innerHTML = cfg.configurado
+      ? `<strong>Supabase Auth ativo (${escUI(cfg.url)}):</strong> autentique sua conta em nuvem com RLS. Perfis locais nunca são mesclados automaticamente por e-mail.`
+      : '<strong>Supabase Auth desabilitado:</strong> configure <code>SUPABASE_URL</code> e <code>SUPABASE_PUBLISHABLE_KEY</code> em Configurações ou continue usando perfis locais offline.';
+  }
+
+  const elUrl = document.getElementById('ConfigSupabaseUrl');
+  const elKey = document.getElementById('ConfigSupabaseKey');
+  if (elUrl && document.activeElement !== elUrl) elUrl.value = cfg.url || '';
+  if (elKey && document.activeElement !== elKey) elKey.value = cfg.publishableKey || '';
+
+  const btnConf = document.getElementById('btn-abrir-conflitos-sync');
+  if (btnConf) {
+    btnConf.classList.toggle('hidden', !(sync.conflitosPendentes > 0));
+    if (sync.conflitosPendentes > 0) {
+      btnConf.textContent = `Resolver ${sync.conflitosPendentes} Conflito(s) Financeiro(s)`;
+    }
+  }
+}
+
+function salvarConfigSupabaseUI(evento) {
+  evento.preventDefault();
+  if (typeof salvarConfigSupabaseRuntime !== 'function') return;
+  const url = (document.getElementById('ConfigSupabaseUrl')?.value || '').trim();
+  const publishableKey = (document.getElementById('ConfigSupabaseKey')?.value || '').trim();
+  const res = salvarConfigSupabaseRuntime({ url, publishableKey });
+  if (!res.ok) {
+    mostrarSnackBar(res.erro || 'Configuração Supabase inválida.');
+    return;
+  }
+  renderizarEstadoSupabaseUI();
+  mostrarSnackBar(
+    res.configurado
+      ? 'Configuração pública Supabase salva (HTTPS + Publishable Key). Faça login na aba Conta Nuvem.'
+      : 'Supabase desabilitado. Operando em modo 100% local offline.'
+  );
+}
+
+async function submeterAuthSupabaseUI(evento) {
+  evento.preventDefault();
+  const modo = document.getElementById('SupabaseAuthModo')?.value || 'login';
+  const nome = document.getElementById('SupabaseAuthNome')?.value || '';
+  const email = document.getElementById('SupabaseAuthEmail')?.value || '';
+  const senha = document.getElementById('SupabaseAuthSenha')?.value || '';
+
+  const res =
+    modo === 'registro'
+      ? await cadastrarContaSupabase({ nome, email, senha })
+      : await entrarContaSupabase({ email, senha });
+
+  if (!res.ok) {
+    mostrarSnackBar(res.erro || 'Não foi possível autenticar no Supabase.');
+    renderizarEstadoSupabaseUI();
+    return;
+  }
+
+  if (res.aguardaConfirmacaoEmail) {
+    mostrarSnackBar(res.mensagem);
+    renderizarEstadoSupabaseUI();
+    return;
+  }
+
+  // Salva apenas metadados públicos da sessão autenticada (JAMAIS a senha!)
+  if (res.usuario && typeof salvarUsuarioLogado === 'function') {
+    salvarUsuarioLogado(res.usuario);
+    document.getElementById('form-supabase-auth')?.reset();
+    if (typeof verificarAutenticacao === 'function') verificarAutenticacao();
+    renderizarEstadoSupabaseUI();
+    mostrarSnackBar(`Autenticado no Supabase como ${res.usuario.nome}!`);
+  }
+}
+
+async function recuperarSenhaSupabaseUI() {
+  const email = (document.getElementById('SupabaseAuthEmail')?.value || '').trim();
+  const res = await solicitarRecuperacaoSenhaSupabase(email);
+  mostrarSnackBar(res.ok ? res.mensagem : res.erro || 'Falha na recuperação de senha.');
+}
+
+async function sincronizarSupabaseManualUI() {
+  if (typeof executarSincronizacaoOfflineFirst !== 'function') return;
+  const auth = obterEstadoAuthSupabase();
+  if (!auth.configurado) {
+    mostrarSnackBar('Supabase não configurado. Seus dados seguem salvos localmente.');
+    return;
+  }
+  if (!auth.autenticado || !auth.usuario) {
+    mostrarSnackBar('Entre em uma conta Supabase antes de sincronizar.');
+    return;
+  }
+  const res = await executarSincronizacaoOfflineFirst({ userId: auth.usuario.id, force: true });
+  renderizarEstadoSupabaseUI();
+  mostrarSnackBar(
+    res.ok
+      ? `Sincronização concluída (${res.aplicadas} aplicada(s), ${res.idempotentes} idempotente(s)).`
+      : res.erro || 'Sincronização com pendências ou conflitos. Dados locais preservados.'
+  );
+}
+
+function abrirWizardMigracaoSupabaseUI() {
+  const auth = typeof obterEstadoAuthSupabase === 'function' ? obterEstadoAuthSupabase() : null;
+  if (!auth || !auth.autenticado || !auth.session) {
+    mostrarSnackBar('Autentique-se no Supabase primeiro para importar um perfil local para a nuvem.');
+    return;
+  }
+  const localUserId = typeof obterIdUsuarioAtivo === 'function' ? obterIdUsuarioAtivo() : null;
+  const plano = prepararPlanoMigracaoLocalParaSupabase({
+    localUserId,
+    supabaseSession: auth.session
+  });
+  if (!plano.ok) {
+    mostrarSnackBar(plano.erro || 'Não foi possível preparar o plano de importação.');
+    return;
+  }
+  planoMigracaoSupabasePendente = plano;
+  const box = document.getElementById('migracao-supabase-resumo');
+  if (box) {
+    const r = plano.resumo;
+    box.innerHTML = `
+      <p><strong>Backup local de segurança criado automaticamente.</strong></p>
+      <p>• Veículos: <strong>${r.veiculos}</strong> • Despesas fixas: <strong>${r.despesasFixas}</strong></p>
+      <p>• Corridas: <strong>${r.corridas}</strong> • Ofertas: <strong>${r.ofertas}</strong></p>
+      <p>• Abastecimentos: <strong>${r.abastecimentos}</strong> • Manutenções: <strong>${r.manutencoes}</strong></p>
+      <p>• Lançamentos Caixa: <strong>${r.lancamentosCaixa}</strong> • Metas: <strong>${r.metas}</strong></p>
+      <p class="text-[11px] text-slate-500 pt-1">IDs preservados e proteção contra duplicidade ativa. Dados locais não serão apagados.</p>
+    `;
+  }
+  const chk = document.getElementById('MigracaoSupabaseConsentimento');
+  if (chk) chk.checked = false;
+  const modal = document.getElementById('modal-migracao-supabase');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function fecharModalMigracaoSupabase() {
+  planoMigracaoSupabasePendente = null;
+  const modal = document.getElementById('modal-migracao-supabase');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+async function confirmarMigracaoSupabaseUI() {
+  const chk = document.getElementById('MigracaoSupabaseConsentimento');
+  if (!chk || !chk.checked) {
+    mostrarSnackBar('Marque a autorização explícita antes de iniciar a importação.');
+    return;
+  }
+  const auth = obterEstadoAuthSupabase();
+  const res = await executarMigracaoLocalParaSupabase({
+    plano: planoMigracaoSupabasePendente,
+    autorizacaoExplicita: true,
+    supabaseSession: auth.session
+  });
+  fecharModalMigracaoSupabase();
+  renderizarEstadoSupabaseUI();
+  mostrarSnackBar(
+    res.ok
+      ? 'Importação para o Supabase concluída e verificada com sucesso!'
+      : res.erro || 'Falha na importação. Seus dados locais foram preservados.'
+  );
+}
+
+function abrirModalConflitosSyncUI() {
+  const auth = typeof obterEstadoAuthSupabase === 'function' ? obterEstadoAuthSupabase() : null;
+  if (!auth || !auth.usuario) return;
+  const conflitos = carregarConflitosSync(auth.usuario.id).filter((c) => c.status === 'pendente');
+  const box = document.getElementById('lista-conflitos-sync');
+  if (box) {
+    if (conflitos.length === 0) {
+      box.innerHTML = '<p class="text-xs text-slate-500">Nenhum conflito financeiro pendente.</p>';
+    } else {
+      box.innerHTML = conflitos
+        .map(
+          (c) => `
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs space-y-2">
+            <div>
+              <strong class="block text-amber-950">${escUI(c.entityType)} • ID ${escUI(c.entityId)}</strong>
+              <span class="text-[11px] text-amber-800">Revisão base local: v${c.baseRevision} vs Remoto: v${c.remoteRevision}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="resolverConflitoSyncUI('${escUI(c.id)}', 'manter_local')" class="py-1.5 rounded-lg bg-[#0A2623] text-[#3CE393] font-bold text-[11px]">Manter Local</button>
+              <button type="button" onclick="resolverConflitoSyncUI('${escUI(c.id)}', 'aceitar_remoto')" class="py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 font-bold text-[11px]">Aceitar Remoto</button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+  }
+  const modal = document.getElementById('modal-conflitos-sync');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+}
+
+function fecharModalConflitosSync() {
+  const modal = document.getElementById('modal-conflitos-sync');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function resolverConflitoSyncUI(conflictId, estrategia) {
+  const auth = obterEstadoAuthSupabase();
+  if (!auth || !auth.usuario) return;
+  const res = resolverConflitoSincronizacao({
+    userId: auth.usuario.id,
+    conflictId,
+    estrategia
+  });
+  if (!res.ok) {
+    mostrarSnackBar(res.erro || 'Não foi possível resolver o conflito.');
+    return;
+  }
+  renderizarEstadoSupabaseUI();
+  abrirModalConflitosSyncUI();
+  mostrarSnackBar(`Conflito resolvido (${estrategia === 'manter_local' ? 'versão local mantida' : 'versão remota aceita'}).`);
+}
+
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     sincronizarInterfacePlataformaCompleta,
@@ -1021,6 +1309,17 @@ if (typeof module !== 'undefined' && module.exports) {
     salvarFormularioMapa,
     enviarPerguntaAssistenteUI,
     aplicarPerguntaRapidaAssistente,
-    salvarConfigSyncUI
+    salvarConfigSyncUI,
+    renderizarEstadoSupabaseUI,
+    salvarConfigSupabaseUI,
+    submeterAuthSupabaseUI,
+    recuperarSenhaSupabaseUI,
+    sincronizarSupabaseManualUI,
+    abrirWizardMigracaoSupabaseUI,
+    fecharModalMigracaoSupabase,
+    confirmarMigracaoSupabaseUI,
+    abrirModalConflitosSyncUI,
+    fecharModalConflitosSync,
+    resolverConflitoSyncUI
   };
 }

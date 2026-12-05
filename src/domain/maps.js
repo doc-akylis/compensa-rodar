@@ -131,6 +131,20 @@
     const latDestino = parseCoord(entrada.latDestino, -90, 90, 'Latitude de destino');
     const lngDestino = parseCoord(entrada.lngDestino, -180, 180, 'Longitude de destino');
 
+    const dataBruta =
+      entrada.data !== undefined && entrada.data !== null ? String(entrada.data).trim() : '';
+    const validarDataGeo = (s) => {
+      if (typeof validarDataYYYYMMDD === 'function') return validarDataYYYYMMDD(s);
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      if (!m) return false;
+      const a = Number(m[1]), mes = Number(m[2]), d = Number(m[3]);
+      const dt = new Date(a, mes - 1, d);
+      return dt.getFullYear() === a && dt.getMonth() === mes - 1 && dt.getDate() === d;
+    };
+    if (dataBruta && !validarDataGeo(dataBruta)) {
+      erros.push('Data do registro geográfico inválida no calendário (use AAAA-MM-DD real).');
+    }
+
     const valor = Number(entrada.valor || 0);
     const lucroLiquido = Number(entrada.lucroLiquido || 0);
     const distanciaKm = Number(entrada.distanciaKm || 0);
@@ -146,8 +160,8 @@
           (typeof gerarIdDominio === 'function' ? gerarIdDominio('geo') : `geo_${Date.now()}`),
         corridaId: entrada.corridaId || null,
         data:
-          typeof entrada.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entrada.data)
-            ? entrada.data
+          dataBruta && validarDataGeo(dataBruta)
+            ? dataBruta
             : typeof dataHojeLocalYYYYMMDD === 'function'
             ? dataHojeLocalYYYYMMDD()
             : agora.slice(0, 10),

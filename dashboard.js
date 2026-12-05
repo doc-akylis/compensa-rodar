@@ -167,6 +167,8 @@ function concluirCorrida(id, dadosReais, opcoes = {}) {
       margemPercentual: calc.margemPercentual ?? null,
       liquidoKm: calc.liquidoKm,
       ganhoHora: calc.ganhoHora,
+      parametrosSnapshot: calc.parametrosSnapshot || null,
+      classificacaoContabil: calc.classificacaoContabil || null,
       observacoes
     }
   }));
@@ -1398,7 +1400,7 @@ function atualizarPreviewConclusao() {
   const corLucro = calc.lucroLiquido >= 0 ? 'text-emerald-700' : 'text-rose-700';
   elPreview.className =
     'rounded-2xl p-2.5 text-[11px] bg-slate-50 border border-slate-200 text-slate-700';
-  elPreview.innerHTML = `Receita líquida: <strong>${formatarMoeda(calc.receitaLiquida)}</strong> • Custos reais: <strong>${formatarMoeda(calc.custoTotal)}</strong> • Lucro real: <strong class="${corLucro}">${formatarMoeda(calc.lucroLiquido)}</strong>`;
+  elPreview.innerHTML = `Receita líquida: <strong>${formatarMoeda(calc.receitaLiquida)}</strong> • Custos alocados (km): <strong>${formatarMoeda(calc.custoTotal)}</strong> • Lucro líquido: <strong class="${corLucro}">${formatarMoeda(calc.lucroLiquido)}</strong>`;
 }
 
 /**

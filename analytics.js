@@ -144,9 +144,10 @@ function obterDataReferenciaCorrida(corrida) {
 function obterChaveDataCorridaLocal(corrida) {
   const iso = obterDataReferenciaCorrida(corrida);
   if (!iso) return '';
-  // Se já vier no formato YYYY-MM-DD puro, trata como data local sem shift UTC
+  // Se já vier no formato YYYY-MM-DD puro, valida existência real no calendário (sem shift UTC)
   if (/^\d{4}-\d{2}-\d{2}$/.test(iso.trim())) {
-    return iso.trim();
+    const validada = parseDataLocalYYYYMMDD(iso.trim());
+    return validada ? formatarChaveDataLocal(validada) : '';
   }
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return '';
@@ -398,11 +399,16 @@ function filtrarCorridasPorIntervalo(corridas, intervalo) {
         return chave >= intervalo.inicioKey && chave <= intervalo.fimKey;
       });
 
-  return filtradas.sort((a, b) => {
-    const tA = new Date(obterDataReferenciaCorrida(a) || a.dataHoraISO || 0).getTime() || 0;
-    const tB = new Date(obterDataReferenciaCorrida(b) || b.dataHoraISO || 0).getTime() || 0;
-    return tB - tA;
-  });
+  const resolverTimestampOrdenacao = (c) => {
+    const ref = obterDataReferenciaCorrida(c) || c.dataHoraISO || '';
+    if (typeof ref === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(ref.trim())) {
+      const d = parseDataLocalYYYYMMDD(ref.trim());
+      return d ? d.getTime() : 0;
+    }
+    return new Date(ref || 0).getTime() || 0;
+  };
+
+  return filtradas.sort((a, b) => resolverTimestampOrdenacao(b) - resolverTimestampOrdenacao(a));
 }
 
 /* ==========================================================================
@@ -423,101 +429,109 @@ function agregarIndicadoresPeriodo(corridas) {
   const recusadas = lista.filter((c) => c && c.status === 'recusada');
   const canceladas = lista.filter((c) => c && c.status === 'cancelada');
 
-  let faturamentoBruto = 0;
-  let taxasPlataformas = 0;
-  let faturamentoAposTaxas = 0;
-  let despesasOperacionais = 0;
-  let custoCombustivelTotal = 0;
-  let custoManutencaoTotal = 0;
-  let custoPneusTotal = 0;
-  let custoFixoRateadoTotal = 0;
-  let lucroLiquido = 0;
+  const toCents = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    const c = typeof paraCentavos === 'function' ? paraCentavos(n) : Math.round(n * 100);
+    return c !== null ? c : 0;
+  };
+  const fromCents = (c) =>
+    typeof deCentavos === 'function' ? deCentavos(c) : Number((c / 100).toFixed(2));
+
+  let faturamentoBrutoCents = 0;
+  let taxasPlataformasCents = 0;
+  let faturamentoAposTaxasCents = 0;
+  let despesasOperacionaisCents = 0;
+  let custoCombustivelTotalCents = 0;
+  let custoManutencaoTotalCents = 0;
+  let custoPneusTotalCents = 0;
+  let custoDepreciacaoTotalCents = 0;
+  let custoFixoRateadoTotalCents = 0;
+  let lucroLiquidoCents = 0;
 
   let distanciaTotalSum = 0;
   let tempoTotalMinSum = 0;
-  let lucroComDistSum = 0;
-  let custoComDistSum = 0;
-  let lucroComTempoSum = 0;
-  let brutoComTempoSum = 0;
+  let lucroComDistCents = 0;
+  let custoComDistCents = 0;
+  let lucroComTempoCents = 0;
+  let brutoComTempoCents = 0;
   let qtdComDist = 0;
   let qtdComTempo = 0;
 
   concluidas.forEach((c) => {
     const r = c.realizado;
-    const bruto = Number(r.valorRecebido);
-    const taxa = Number(r.taxaDescontada);
-    const receitaLiq =
+    const brutoC = toCents(r.valorRecebido);
+    const taxaC = toCents(r.taxaDescontada);
+    const recLiqC =
       r.receitaLiquida !== undefined && r.receitaLiquida !== null
-        ? Number(r.receitaLiquida)
-        : bruto - taxa;
-    const custoTotal = Number(r.custoTotal);
-    const lucro =
+        ? toCents(r.receitaLiquida)
+        : brutoC - taxaC;
+    const custoC = toCents(r.custoTotal);
+    const lucroC =
       r.lucroLiquido !== undefined && r.lucroLiquido !== null
-        ? Number(r.lucroLiquido)
-        : receitaLiq - custoTotal;
+        ? toCents(r.lucroLiquido)
+        : recLiqC - custoC;
 
-    const vBruto = Number.isFinite(bruto) ? bruto : 0;
-    const vTaxa = Number.isFinite(taxa) ? taxa : 0;
-    const vRecLiq = Number.isFinite(receitaLiq) ? receitaLiq : 0;
-    const vCusto = Number.isFinite(custoTotal) ? custoTotal : 0;
-    const vLucro = Number.isFinite(lucro) ? lucro : 0;
+    faturamentoBrutoCents += brutoC;
+    taxasPlataformasCents += taxaC;
+    faturamentoAposTaxasCents += recLiqC;
+    despesasOperacionaisCents += custoC;
+    lucroLiquidoCents += lucroC;
 
-    faturamentoBruto += vBruto;
-    taxasPlataformas += vTaxa;
-    faturamentoAposTaxas += vRecLiq;
-    despesasOperacionais += vCusto;
-    lucroLiquido += vLucro;
-
-    custoCombustivelTotal += Number.isFinite(Number(r.custoCombustivel))
-      ? Number(r.custoCombustivel)
-      : 0;
-    custoManutencaoTotal += Number.isFinite(Number(r.custoManutencao))
-      ? Number(r.custoManutencao)
-      : 0;
-    custoPneusTotal += Number.isFinite(Number(r.custoPneus))
-      ? Number(r.custoPneus)
-      : 0;
-    custoFixoRateadoTotal += Number.isFinite(Number(r.rateioCustoFixo))
-      ? Number(r.rateioCustoFixo)
-      : 0;
+    custoCombustivelTotalCents += toCents(r.custoCombustivel);
+    custoManutencaoTotalCents += toCents(r.custoManutencao);
+    custoPneusTotalCents += toCents(r.custoPneus);
+    custoDepreciacaoTotalCents += toCents(r.custoDepreciacao);
+    custoFixoRateadoTotalCents += toCents(r.rateioCustoFixo);
 
     const dist = Number(r.distanciaPercorrida);
     if (Number.isFinite(dist) && dist > 0) {
       distanciaTotalSum += dist;
-      lucroComDistSum += vLucro;
-      custoComDistSum += vCusto;
+      lucroComDistCents += lucroC;
+      custoComDistCents += custoC;
       qtdComDist += 1;
     }
 
     const tempo = Number(r.tempoUtilizadoMin);
     if (Number.isFinite(tempo) && tempo > 0) {
       tempoTotalMinSum += tempo;
-      lucroComTempoSum += vLucro;
-      brutoComTempoSum += vBruto;
+      lucroComTempoCents += lucroC;
+      brutoComTempoCents += brutoC;
       qtdComTempo += 1;
     }
   });
 
+  const faturamentoBruto = fromCents(faturamentoBrutoCents);
+  const taxasPlataformas = fromCents(taxasPlataformasCents);
+  const faturamentoAposTaxas = fromCents(faturamentoAposTaxasCents);
+  const despesasOperacionais = fromCents(despesasOperacionaisCents);
+  const custoCombustivelTotal = fromCents(custoCombustivelTotalCents);
+  const custoManutencaoTotal = fromCents(custoManutencaoTotalCents);
+  const custoPneusTotal = fromCents(custoPneusTotalCents);
+  const custoDepreciacaoTotal = fromCents(custoDepreciacaoTotalCents);
+  const custoFixoRateadoTotal = fromCents(custoFixoRateadoTotalCents);
+  const lucroLiquido = fromCents(lucroLiquidoCents);
+
   const totalCorridasConcluidas = concluidas.length;
-  const distanciaTotalKm = qtdComDist > 0 ? distanciaTotalSum : null;
-  const tempoTotalMin = qtdComTempo > 0 ? tempoTotalMinSum : null;
+  const distanciaTotalKm = qtdComDist > 0 ? Number(distanciaTotalSum.toFixed(2)) : null;
+  const tempoTotalMin = qtdComTempo > 0 ? Number(tempoTotalMinSum.toFixed(2)) : null;
   const horasTrabalhadas = tempoTotalMin !== null ? tempoTotalMin / 60 : null;
 
   const ganhoLiquidoPorHora =
     horasTrabalhadas !== null && horasTrabalhadas > 0
-      ? lucroComTempoSum / horasTrabalhadas
+      ? fromCents(lucroComTempoCents) / horasTrabalhadas
       : null;
   const faturamentoBrutoPorHora =
     horasTrabalhadas !== null && horasTrabalhadas > 0
-      ? brutoComTempoSum / horasTrabalhadas
+      ? fromCents(brutoComTempoCents) / horasTrabalhadas
       : null;
   const ganhoLiquidoPorKm =
     distanciaTotalKm !== null && distanciaTotalKm > 0
-      ? lucroComDistSum / distanciaTotalKm
+      ? fromCents(lucroComDistCents) / distanciaTotalKm
       : null;
   const custoPorKm =
     distanciaTotalKm !== null && distanciaTotalKm > 0
-      ? custoComDistSum / distanciaTotalKm
+      ? fromCents(custoComDistCents) / distanciaTotalKm
       : null;
 
   const mediaFaturamentoPorCorrida =
@@ -525,17 +539,14 @@ function agregarIndicadoresPeriodo(corridas) {
   const mediaLucroPorCorrida =
     totalCorridasConcluidas > 0 ? lucroLiquido / totalCorridasConcluidas : null;
 
-  const receitaEstimadaEmAndamento = aceitas.reduce(
-    (acc, c) => acc + (Number(c.estimativa && c.estimativa.receitaConsiderada) || 0),
-    0
+  const receitaEstimadaEmAndamento = fromCents(
+    aceitas.reduce((acc, c) => acc + toCents(c.estimativa && c.estimativa.receitaConsiderada), 0)
   );
-  const lucroEstimadoEmAndamento = aceitas.reduce(
-    (acc, c) => acc + (Number(c.estimativa && c.estimativa.lucroLiquido) || 0),
-    0
+  const lucroEstimadoEmAndamento = fromCents(
+    aceitas.reduce((acc, c) => acc + toCents(c.estimativa && c.estimativa.lucroLiquido), 0)
   );
-  const custosCancelamento = canceladas.reduce(
-    (acc, c) => acc + (Number(c.cancelamento && c.cancelamento.custoCancelamento) || 0),
-    0
+  const custosCancelamento = fromCents(
+    canceladas.reduce((acc, c) => acc + toCents(c.cancelamento && c.cancelamento.custoCancelamento), 0)
   );
 
   // Fórmula documentada de taxa de aceitação: cancelamentos posteriores continuam contando como aceitação
@@ -553,6 +564,7 @@ function agregarIndicadoresPeriodo(corridas) {
     custoCombustivelTotal,
     custoManutencaoTotal,
     custoPneusTotal,
+    custoDepreciacaoTotal,
     custoFixoRateadoTotal,
     lucroLiquido,
     totalCorridasConcluidas,
@@ -837,57 +849,64 @@ function agregarDesempenhoPorPlataforma(corridas) {
     }
 
     const grupo = mapa.get(chave);
+    const toC = (v) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return 0;
+      const c = typeof paraCentavos === 'function' ? paraCentavos(n) : Math.round(n * 100);
+      return c !== null ? c : 0;
+    };
     const r = c.realizado;
-    const bruto = Number(r.valorRecebido) || 0;
-    const taxa = Number(r.taxaDescontada) || 0;
-    const recLiq =
+    const brutoC = toC(r.valorRecebido);
+    const taxaC = toC(r.taxaDescontada);
+    const recLiqC =
       r.receitaLiquida !== undefined && r.receitaLiquida !== null
-        ? Number(r.receitaLiquida) || 0
-        : bruto - taxa;
-    const custo = Number(r.custoTotal) || 0;
-    const lucro =
+        ? toC(r.receitaLiquida)
+        : brutoC - taxaC;
+    const custoC = toC(r.custoTotal);
+    const lucroC =
       r.lucroLiquido !== undefined && r.lucroLiquido !== null
-        ? Number(r.lucroLiquido) || 0
-        : recLiq - custo;
+        ? toC(r.lucroLiquido)
+        : recLiqC - custoC;
 
     grupo.qtdConcluidas += 1;
-    grupo.faturamentoBruto += bruto;
-    grupo.taxas += taxa;
-    grupo.faturamentoAposTaxas += recLiq;
-    grupo.despesasOperacionais += custo;
-    grupo.lucroLiquido += lucro;
+    grupo.faturamentoBruto += brutoC;
+    grupo.taxas += taxaC;
+    grupo.faturamentoAposTaxas += recLiqC;
+    grupo.despesasOperacionais += custoC;
+    grupo.lucroLiquido += lucroC;
 
     const dist = Number(r.distanciaPercorrida);
     if (Number.isFinite(dist) && dist > 0) {
       grupo.distanciaSum += dist;
-      grupo.lucroComDist += lucro;
+      grupo.lucroComDist += lucroC;
       grupo.qtdComDist += 1;
     }
 
     const tempo = Number(r.tempoUtilizadoMin);
     if (Number.isFinite(tempo) && tempo > 0) {
       grupo.tempoSum += tempo;
-      grupo.lucroComTempo += lucro;
+      grupo.lucroComTempo += lucroC;
       grupo.qtdComTempo += 1;
     }
   });
 
+  const fromC = (c) => (typeof deCentavos === 'function' ? deCentavos(c) : Number((c / 100).toFixed(2)));
   const resultado = Array.from(mapa.values()).map((g) => {
     const horas = g.qtdComTempo > 0 ? g.tempoSum / 60 : null;
-    const dist = g.qtdComDist > 0 ? g.distanciaSum : null;
+    const dist = g.qtdComDist > 0 ? Number(g.distanciaSum.toFixed(2)) : null;
     return {
       plataforma: g.plataforma,
       semIdentificacao: g.semIdentificacao,
       qtdConcluidas: g.qtdConcluidas,
-      faturamentoBruto: g.faturamentoBruto,
-      taxas: g.taxas,
-      faturamentoAposTaxas: g.faturamentoAposTaxas,
-      despesasOperacionais: g.despesasOperacionais,
-      lucroLiquido: g.lucroLiquido,
+      faturamentoBruto: fromC(g.faturamentoBruto),
+      taxas: fromC(g.taxas),
+      faturamentoAposTaxas: fromC(g.faturamentoAposTaxas),
+      despesasOperacionais: fromC(g.despesasOperacionais),
+      lucroLiquido: fromC(g.lucroLiquido),
       distanciaKm: dist,
-      tempoMin: g.qtdComTempo > 0 ? g.tempoSum : null,
-      ganhoLiquidoPorHora: horas && horas > 0 ? g.lucroComTempo / horas : null,
-      ganhoLiquidoPorKm: dist && dist > 0 ? g.lucroComDist / dist : null
+      tempoMin: g.qtdComTempo > 0 ? Number(g.tempoSum.toFixed(2)) : null,
+      ganhoLiquidoPorHora: horas && horas > 0 ? fromC(g.lucroComTempo) / horas : null,
+      ganhoLiquidoPorKm: dist && dist > 0 ? fromC(g.lucroComDist) / dist : null
     };
   });
 
@@ -994,25 +1013,38 @@ function agruparSerieTemporal(corridas, intervalo) {
     }
 
     const b = buckets.get(chave);
+    const toC = (v) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return 0;
+      const c = typeof paraCentavos === 'function' ? paraCentavos(n) : Math.round(n * 100);
+      return c !== null ? c : 0;
+    };
     const r = c.realizado;
-    const bruto = Number(r.valorRecebido) || 0;
-    const taxa = Number(r.taxaDescontada) || 0;
-    const custo = Number(r.custoTotal) || 0;
-    const lucro =
+    const brutoC = toC(r.valorRecebido);
+    const taxaC = toC(r.taxaDescontada);
+    const custoC = toC(r.custoTotal);
+    const lucroC =
       r.lucroLiquido !== undefined && r.lucroLiquido !== null
-        ? Number(r.lucroLiquido) || 0
-        : bruto - taxa - custo;
+        ? toC(r.lucroLiquido)
+        : brutoC - taxaC - custoC;
 
-    b.faturamentoBruto += bruto;
-    b.taxas += taxa;
-    b.despesasOperacionais += custo;
-    b.lucroLiquido += lucro;
+    b.faturamentoBruto += brutoC;
+    b.taxas += taxaC;
+    b.despesasOperacionais += custoC;
+    b.lucroLiquido += lucroC;
     b.qtdConcluidas += 1;
   });
 
-  const pontos = Array.from(buckets.values()).sort((a, b) =>
-    a.chave.localeCompare(b.chave)
-  );
+  const fromC = (c) => (typeof deCentavos === 'function' ? deCentavos(c) : Number((c / 100).toFixed(2)));
+  const pontos = Array.from(buckets.values())
+    .sort((a, b) => a.chave.localeCompare(b.chave))
+    .map((b) => ({
+      ...b,
+      faturamentoBruto: fromC(b.faturamentoBruto),
+      taxas: fromC(b.taxas),
+      despesasOperacionais: fromC(b.despesasOperacionais),
+      lucroLiquido: fromC(b.lucroLiquido)
+    }));
 
   return { granularidade, pontos };
 }

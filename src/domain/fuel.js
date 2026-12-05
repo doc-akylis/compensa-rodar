@@ -9,6 +9,16 @@
     return Number.isFinite(n) ? { valido: true, vazio: v === '' || v === null || v === undefined, valor: n } : { valido: false, vazio: false, valor: null };
   }
 
+  function dataCalendarioValida(str) {
+    if (typeof validarDataYYYYMMDD === 'function') return validarDataYYYYMMDD(str);
+    if (typeof str !== 'string') return false;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
+    if (!m) return false;
+    const a = Number(m[1]), mes = Number(m[2]), d = Number(m[3]);
+    const dt = new Date(a, mes - 1, d);
+    return dt.getFullYear() === a && dt.getMonth() === mes - 1 && dt.getDate() === d;
+  }
+
   /**
    * Valida e cria uma entidade de Abastecimento com precisão em centavos.
    * @param {Object} entrada
@@ -16,12 +26,20 @@
    */
   function validarECriarAbastecimento(entrada = {}) {
     const erros = [];
-    const data =
-      typeof entrada.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entrada.data.trim())
-        ? entrada.data.trim()
-        : typeof dataHojeLocalYYYYMMDD === 'function'
-        ? dataHojeLocalYYYYMMDD()
-        : new Date().toISOString().slice(0, 10);
+    const dataBruta =
+      entrada.data !== undefined && entrada.data !== null ? String(entrada.data).trim() : '';
+    let data;
+    if (!dataBruta) {
+      data =
+        typeof dataHojeLocalYYYYMMDD === 'function'
+          ? dataHojeLocalYYYYMMDD()
+          : new Date().toISOString().slice(0, 10);
+    } else if (!dataCalendarioValida(dataBruta)) {
+      erros.push('Data do abastecimento inválida no calendário (use AAAA-MM-DD real).');
+      data = dataBruta;
+    } else {
+      data = dataBruta;
+    }
 
     const posto = String(entrada.posto || '').trim().slice(0, 80) || 'Posto não informado';
     const combustivel =
@@ -158,18 +176,17 @@
       bucket.litros += litros;
       bucket.abastecimentos += 1;
 
-      // Validação de regressão de hodômetro
+      // Validação de regressão de hodômetro (nunca baixa o marco máximo válido nem ancora em leitura corrompida)
       if (ultimoHodometroGlobal !== null && Number.isFinite(hodo) && hodo < ultimoHodometroGlobal) {
         inconsistencias.push({
           abastecimentoId: item.id,
           data: item.data,
-          motivo: `Hodômetro (${hodo} km) menor que registro anterior (${ultimoHodometroGlobal} km). Segmento ignorado na média.`
+          motivo: `Hodômetro (${hodo} km) menor que registro anterior (${ultimoHodometroGlobal} km). Ciclo interrompido sem contaminar a média.`
         });
-        // Reinicia âncora se tanque cheio para não contaminar próximos trechos
-        ancoraTanqueCheio = item.tanqueCheio ? item : null;
+        // Descarta o ciclo em andamento sem usar o registro inconsistente como âncora
+        ancoraTanqueCheio = null;
         litrosAcumulados = 0;
         gastoAcumuladoCentavos = 0;
-        ultimoHodometroGlobal = hodo;
         continue;
       }
 

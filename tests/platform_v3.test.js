@@ -74,7 +74,7 @@ describe('Plataforma Integrada v3 — Domínio, Precisão, Segurança e Fluxo Co
       hodometroKm: 10400,
       tanqueCheio: true
     });
-    // Regressão de hodômetro (10200 < 10400) -> deve ser sinalizada como inconsistência sem distorcer
+    // Regressão de hodômetro (10200 < 10400) -> sinalizada sem contaminar a âncora seguinte
     const aRegressao = app.validarECriarAbastecimento({
       data: '2026-04-06',
       litros: 15,
@@ -82,12 +82,19 @@ describe('Plataforma Integrada v3 — Domínio, Precisão, Segurança e Fluxo Co
       hodometroKm: 10200,
       tanqueCheio: true
     });
-    // Outlier impossível (500 km com 5 L = 100 km/L > 45 km/L) -> descartado
+    // Nova âncora válida pós-regressão (10700 km) + próximo trecho outlier (500 km / 5 L = 100 km/L > 45 km/L)
+    const aNovaAncora = app.validarECriarAbastecimento({
+      data: '2026-04-07',
+      litros: 20,
+      precoPorLitro: 6.0,
+      hodometroKm: 10700,
+      tanqueCheio: true
+    });
     const aOutlier = app.validarECriarAbastecimento({
       data: '2026-04-08',
       litros: 5,
       precoPorLitro: 6.0,
-      hodometroKm: 10700,
+      hodometroKm: 11200,
       tanqueCheio: true
     });
 
@@ -96,6 +103,7 @@ describe('Plataforma Integrada v3 — Domínio, Precisão, Segurança e Fluxo Co
       a2.dados,
       a3.dados,
       aRegressao.dados,
+      aNovaAncora.dados,
       aOutlier.dados
     ]);
     assert.equal(stats.consumoMedioRealKmL, 10);

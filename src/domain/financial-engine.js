@@ -182,6 +182,32 @@
       metaKmDiaria: configVeiculo ? configVeiculo.metaKmDiaria : 200
     });
 
+    const toC = (v) =>
+      typeof paraCentavos === 'function' ? paraCentavos(v) || 0 : Math.round((Number(v) || 0) * 100);
+    const fromC = (c) =>
+      typeof deCentavos === 'function' ? deCentavos(c) : Number((c / 100).toFixed(2));
+
+    const reservasTecnicasAlocadas = fromC(
+      toC(resumoCorridas.custoManutencaoTotal || 0) +
+        toC(resumoCorridas.custoPneusTotal || 0) +
+        toC(resumoCorridas.custoDepreciacaoTotal || 0) +
+        toC(resumoCorridas.custoFixoRateadoTotal || 0)
+    );
+
+    const separacaoContabil = {
+      lucroEstimadoEmAndamento: Number(resumoCorridas.lucroEstimadoEmAndamento || 0),
+      lucroRealizadoCorridasPorAlocacao: Number(resumoCorridas.lucroLiquido || 0),
+      custosAlocadosPorKmNasCorridas: Number(resumoCorridas.despesasOperacionais || 0),
+      combustivelAlocadoPorKmNasCorridas: Number(resumoCorridas.custoCombustivelTotal || 0),
+      reservasTecnicasAlocadas,
+      desembolsoEfetivoCaixaOperacional: Number(fluxoCaixa.despesasOperacionais || 0),
+      saldoEfetivoCaixaOperacional: Number(fluxoCaixa.saldoOperacional || 0),
+      desembolsoPessoalCaixa: Number(fluxoCaixa.despesasPessoais || 0),
+      saldoGeralCaixa: Number(fluxoCaixa.saldoGeral || 0),
+      avisoAntiDuplaContagem:
+        'Lucro por corrida usa alocação estimada por km/reservas; Fluxo de Caixa usa desembolsos reais pagos (combustível, manutenção e manuais). As duas visões contábeis são mantidas separadas e nunca são somadas.'
+    };
+
     return {
       estimadoSimulador: {
         valido: custosEstimados.valido,
@@ -208,6 +234,7 @@
         alertasManutencaoUrgentes: statsManutencao.alertasUrgentes,
         fluxoCaixa
       },
+      separacaoContabil,
       pontoEquilibrio
     };
   }

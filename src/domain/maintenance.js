@@ -24,6 +24,25 @@
     return catId || 'Outros serviços';
   }
 
+  function dataCalendarioValidaMnt(str) {
+    if (typeof validarDataYYYYMMDD === 'function') return validarDataYYYYMMDD(str);
+    if (typeof str !== 'string') return false;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str.trim());
+    if (!m) return false;
+    const a = Number(m[1]), mes = Number(m[2]), d = Number(m[3]);
+    const dt = new Date(a, mes - 1, d);
+    return dt.getFullYear() === a && dt.getMonth() === mes - 1 && dt.getDate() === d;
+  }
+
+  function diasCalendarioDiffUTC(chaveOrigem, chaveAlvo) {
+    const a = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chaveOrigem);
+    const b = /^(\d{4})-(\d{2})-(\d{2})$/.exec(chaveAlvo);
+    if (!a || !b) return null;
+    const msA = Date.UTC(Number(a[1]), Number(a[2]) - 1, Number(a[3]));
+    const msB = Date.UTC(Number(b[1]), Number(b[2]) - 1, Number(b[3]));
+    return Math.round((msB - msA) / 86400000);
+  }
+
   /**
    * Valida e cria registro de manutenção do veículo.
    * @param {Object} entrada
@@ -37,12 +56,20 @@
       erros.push('Informe a descrição do serviço ou item de manutenção.');
     }
 
-    const data =
-      typeof entrada.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entrada.data.trim())
-        ? entrada.data.trim()
-        : typeof dataHojeLocalYYYYMMDD === 'function'
-        ? dataHojeLocalYYYYMMDD()
-        : new Date().toISOString().slice(0, 10);
+    const dataBruta =
+      entrada.data !== undefined && entrada.data !== null ? String(entrada.data).trim() : '';
+    let data;
+    if (!dataBruta) {
+      data =
+        typeof dataHojeLocalYYYYMMDD === 'function'
+          ? dataHojeLocalYYYYMMDD()
+          : new Date().toISOString().slice(0, 10);
+    } else if (!dataCalendarioValidaMnt(dataBruta)) {
+      erros.push('Data da manutenção inválida no calendário (use AAAA-MM-DD real).');
+      data = dataBruta;
+    } else {
+      data = dataBruta;
+    }
 
     const ler = (v) =>
       typeof lerNumeroDominio === 'function'
@@ -76,8 +103,8 @@
       typeof entrada.proximaRevisaoData === 'string' && entrada.proximaRevisaoData.trim()
         ? entrada.proximaRevisaoData.trim()
         : null;
-    if (proximaRevisaoData && !/^\d{4}-\d{2}-\d{2}$/.test(proximaRevisaoData)) {
-      erros.push('Data da próxima revisão deve estar no formato AAAA-MM-DD.');
+    if (proximaRevisaoData && !dataCalendarioValidaMnt(proximaRevisaoData)) {
+      erros.push('Data da próxima revisão inválida no calendário (use AAAA-MM-DD real).');
     }
 
     if (erros.length > 0) return { ok: false, erros };
@@ -128,7 +155,6 @@
       typeof dataHojeLocalYYYYMMDD === 'function'
         ? dataHojeLocalYYYYMMDD(referencia)
         : referencia.toISOString().slice(0, 10);
-    const hojeMs = new Date(`${hojeChave}T00:00:00`).getTime();
     const hodoAtual = Number(veiculo && veiculo.hodometroAtualKm) || 0;
 
     let totalGastoCentavos = 0;
@@ -150,17 +176,16 @@
       let severidade = null;
       const motivos = [];
 
-      if (m.proximaRevisaoData && /^\d{4}-\d{2}-\d{2}$/.test(m.proximaRevisaoData)) {
-        const alvoMs = new Date(`${m.proximaRevisaoData}T00:00:00`).getTime();
-        const diasRestantes = Math.round((alvoMs - hojeMs) / 86400000);
-        if (diasRestantes <= 0) {
+      if (m.proximaRevisaoData && dataCalendarioValidaMnt(m.proximaRevisaoData)) {
+        const diasRestantes = diasCalendarioDiffUTC(hojeChave, m.proximaRevisaoData);
+        if (diasRestantes !== null && diasRestantes <= 0) {
           severidade = 'vencida';
           motivos.push(
             diasRestantes === 0
               ? 'Revisão vence hoje'
               : `Revisão vencida há ${Math.abs(diasRestantes)} dia(s)`
           );
-        } else if (diasRestantes <= 15) {
+        } else if (diasRestantes !== null && diasRestantes <= 15) {
           severidade = severidade || 'proxima';
           motivos.push(`Vence em ${diasRestantes} dia(s) (${m.proximaRevisaoData})`);
         }

@@ -40,10 +40,16 @@ function calcularRateioCustosFixos(
       ? carregarConfigVeiculo()
       : { metaKmDiaria: 200 };
 
-  const totalMensal = despesas.reduce((acc, d) => {
+  const totalMensalCentavos = despesas.reduce((acc, d) => {
     const val = Number(d && d.valorMensal);
-    return acc + (Number.isFinite(val) && val >= 0 ? val : 0);
+    if (!Number.isFinite(val) || val < 0) return acc;
+    const c = typeof paraCentavos === 'function' ? paraCentavos(val) : Math.round(val * 100);
+    return acc + (c !== null ? c : 0);
   }, 0);
+  const totalMensal =
+    typeof deCentavos === 'function'
+      ? deCentavos(totalMensalCentavos)
+      : Number((totalMensalCentavos / 100).toFixed(2));
 
   const modelo = ['diario', 'por_km', 'por_hora'].includes(rateio.modelo)
     ? rateio.modelo

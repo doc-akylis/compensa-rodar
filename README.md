@@ -30,10 +30,15 @@ O **Compensa Rodar?** evoluiu de uma calculadora rápida de corridas para uma pl
 
 - **PWA Publicado (GitHub Pages):** https://doc-akylis.github.io/compensa-rodar/
 - **Regras de Cálculo e Estados:** [docs/REGRAS_CALCULO_E_ESTADOS.md](./docs/REGRAS_CALCULO_E_ESTADOS.md)
+- **Auditoria Financeira Independente:** [docs/AUDITORIA_FINANCEIRA.md](./docs/AUDITORIA_FINANCEIRA.md)
+- **Arquitetura Supabase & Sincronização Offline:** [docs/ARQUITETURA_SUPABASE.md](./docs/ARQUITETURA_SUPABASE.md)
+- **Migração Controlada Local → Supabase:** [docs/MIGRACAO_DADOS_SUPABASE.md](./docs/MIGRACAO_DADOS_SUPABASE.md)
+- **Segurança e Políticas RLS:** [docs/SEGURANCA_RLS.md](./docs/SEGURANCA_RLS.md)
 - **Status Completo da Integração:** [docs/STATUS_INTEGRACAO_COMPLETA.md](./docs/STATUS_INTEGRACAO_COMPLETA.md)
 - **Decisões Arquiteturais (ADRs):** [docs/adr/](./docs/adr)
+- **Migrações PostgreSQL:** [supabase/migrations/](./supabase/migrations)
 - **Android Companion:** [android-companion/README.md](./android-companion/README.md)
-- **Backend Opcional:** [backend/README.md](./backend/README.md)
+- **Backend Próprio (Transição):** [backend/README.md](./backend/README.md)
 
 ---
 

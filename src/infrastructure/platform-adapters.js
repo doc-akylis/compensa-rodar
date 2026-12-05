@@ -110,18 +110,34 @@
       const distanciaPercorrida = ler(distStr);
       const tempoUtilizadoMin = ler(tempoStr);
 
+      const dataChave = dataStr.slice(0, 10);
+      const dataValida =
+        typeof validarDataYYYYMMDD === 'function'
+          ? validarDataYYYYMMDD(dataChave)
+          : (() => {
+              const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dataChave);
+              if (!m) return false;
+              const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+              return (
+                dt.getFullYear() === Number(m[1]) &&
+                dt.getMonth() === Number(m[2]) - 1 &&
+                dt.getDate() === Number(m[3])
+              );
+            })();
+
       if (
-        !/^\d{4}-\d{2}-\d{2}/.test(dataStr) ||
+        !dataValida ||
         valorRecebido === null ||
         valorRecebido < 0 ||
         taxaDescontada === null ||
         taxaDescontada < 0 ||
+        taxaDescontada > valorRecebido ||
         distanciaPercorrida === null ||
         distanciaPercorrida <= 0 ||
         tempoUtilizadoMin === null ||
         tempoUtilizadoMin <= 0
       ) {
-        erros.push(`Linha ${i + 1}: valores inválidos ignorados.`);
+        erros.push(`Linha ${i + 1}: valores ou data inválidos ignorados.`);
         continue;
       }
 

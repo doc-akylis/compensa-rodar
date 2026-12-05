@@ -18,8 +18,13 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class ThreadedLocalServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def start_server():
-    httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+    httpd = ThreadedLocalServer(("127.0.0.1", 0), QuietHandler)
     port = httpd.server_address[1]
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
@@ -54,10 +59,15 @@ def run_e2e():
             page.on("pageerror", lambda exc: page_errors.append(str(exc)))
             page.on("dialog", lambda d: d.accept())
 
-            # 1. Carregamento inicial, modo local sem senha e layout mobile
+            # 1. Carregamento inicial, modo local sem senha (separado da aba Supabase) e layout mobile
             page.goto(base_url, wait_until="networkidle")
             assert page.locator("#tela-auth").is_visible(), "Tela auth deveria estar visível"
-            assert page.locator('input[type="password"]').count() == 0, "Não deve existir input password"
+            assert page.locator('#form-registro input[type="password"], #form-login input[type="password"]').count() == 0, "Perfis locais não devem coletar nem armazenar senha"
+            # Aba Conta Nuvem (Supabase) existe separada e informa modo desabilitado sem credenciais
+            page.click("#tab-supabase")
+            assert page.locator("#painel-supabase-auth").is_visible()
+            assert "desabilitado" in page.locator("#supabase-auth-aviso").inner_text().lower()
+            page.click("#tab-registro")
             overflow_mobile = page.evaluate(
                 "document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"
             )
@@ -79,7 +89,7 @@ def run_e2e():
             assert len(sem_label) == 0, f"Inputs sem label/aria: {sem_label}"
 
             modais_ok = page.evaluate(
-                """() => ['modal-concluir-corrida', 'modal-cancelar-corrida', 'modal-restaurar-backup', 'modal-onboarding']
+                """() => ['modal-concluir-corrida', 'modal-cancelar-corrida', 'modal-restaurar-backup', 'modal-onboarding', 'modal-migracao-supabase', 'modal-conflitos-sync']
                     .every(id => {
                         const el = document.getElementById(id);
                         return el && el.getAttribute('role') === 'dialog' && el.getAttribute('aria-modal') === 'true';
@@ -329,7 +339,7 @@ def run_e2e():
                 }"""
             )
             assert sw_info["scriptURL"].endswith("sw.js"), f"SW inesperado: {sw_info}"
-            assert "compensa-rodar-cache-v4" in sw_info["caches"], f"Cache v4 ausente: {sw_info}"
+            assert "compensa-rodar-cache-v5" in sw_info["caches"], f"Cache v5 ausente: {sw_info}"
 
             # Simula offline real no contexto e recarrega a aplicação
             context.set_offline(True)
@@ -451,6 +461,14 @@ def run_e2e():
             page.click("#nav-perfil")
             assert "BLOQUEADO" in page.locator("#config-plataformas-integracao").inner_text()
             assert "local offline" in page.locator("#config-sync-status").inner_text().lower()
+            assert page.locator("#badge-status-sync").inner_text().strip() == "Local/offline"
+            assert page.locator("#supabase-estado-badge").inner_text().strip() == "Local/offline"
+            # Garante que chave service_role é rejeitada na UI
+            page.fill("#ConfigSupabaseUrl", "https://exemplo.supabase.co")
+            page.fill("#ConfigSupabaseKey", "sb_secret_chave_proibida")
+            page.click('#form-supabase-config button[type="submit"]')
+            assert page.locator("#supabase-estado-badge").inner_text().strip() == "Local/offline"
+            assert page.evaluate("window.supabase && typeof window.supabase.createClient === 'function'")
 
             assert len(console_errors) == 0, f"Erros de console encontrados: {console_errors}"
             assert len(page_errors) == 0, f"Exceções não tratadas na página: {page_errors}"

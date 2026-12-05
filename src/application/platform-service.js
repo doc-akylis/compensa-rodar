@@ -86,7 +86,30 @@
 
     const novoFuel = validacao.dados;
     const listaAtual = carregarAbastecimentos(userId);
-    const novaListaFuel = [novoFuel, ...listaAtual];
+    // Proteção contra duplicação acidental de abastecimento idêntico
+    if (
+      !opcoes.permitirDuplicado &&
+      listaAtual.some(
+        (a) =>
+          a &&
+          a.id !== novoFuel.id &&
+          a.veiculoId === novoFuel.veiculoId &&
+          a.data === novoFuel.data &&
+          Number(a.hodometroKm) === Number(novoFuel.hodometroKm) &&
+          Number(a.litros) === Number(novoFuel.litros) &&
+          Number(a.valorTotalCentavos) === Number(novoFuel.valorTotalCentavos)
+      )
+    ) {
+      return {
+        ok: false,
+        erro: 'Abastecimento duplicado detectado (mesmo veículo, data, hodômetro, litros e valor).'
+      };
+    }
+
+    const existe = listaAtual.some((a) => a.id === novoFuel.id);
+    const novaListaFuel = existe
+      ? listaAtual.map((a) => (a.id === novoFuel.id ? novoFuel : a))
+      : [novoFuel, ...listaAtual];
     const stats = calcularEstatisticasAbastecimento(novaListaFuel, { veiculoId: novoFuel.veiculoId });
 
     // Atualiza parâmetros operacionais do veículo com base no abastecimento real
@@ -169,12 +192,43 @@
     return { ok: true, abastecimento: novoFuel, estatisticas: stats };
   }
 
+  function editarAbastecimentoCasoUso(id, alteracoes, opcoes = {}) {
+    const userId = exigirUsuarioAtivo(opcoes.userId);
+    if (!userId) return { ok: false, erro: 'Sessão de usuário obrigatória.' };
+    const atual = carregarAbastecimentos(userId).find((a) => a.id === id);
+    if (!atual) return { ok: false, erro: 'Abastecimento não encontrado.' };
+    return registrarAbastecimentoCasoUso(
+      { ...atual, ...alteracoes, id: atual.id, criadoEmISO: atual.criadoEmISO },
+      { ...opcoes, userId, permitirDuplicado: true }
+    );
+  }
+
   function excluirAbastecimentoCasoUso(id, opcoes = {}) {
     const userId = exigirUsuarioAtivo(opcoes.userId);
     if (!userId) return { ok: false, erro: 'Sessão de usuário obrigatória.' };
 
-    const novaLista = carregarAbastecimentos(userId).filter((a) => a.id !== id);
+    const listaAntes = carregarAbastecimentos(userId);
+    const removido = listaAntes.find((a) => a.id === id);
+    const novaLista = listaAntes.filter((a) => a.id !== id);
     const novoCaixa = removerLancamentoPorOrigem(carregarLancamentosCaixa(userId), 'abastecimento', id);
+
+    // Recalcula consumo e último preço do veículo afetado a partir dos abastecimentos restantes
+    let veiculos = carregarVeiculos(userId);
+    if (removido) {
+      const statsRest = calcularEstatisticasAbastecimento(novaLista, { veiculoId: removido.veiculoId });
+      veiculos = veiculos.map((v) => {
+        if (v.id !== removido.veiculoId) return v;
+        const atualizado = { ...v, atualizadoEmISO: new Date().toISOString() };
+        if (statsRest.ultimoPrecoLitro) {
+          atualizado.precoCombustivel = Number(statsRest.ultimoPrecoLitro.toFixed(2));
+        }
+        if (statsRest.consumoMedioRealKmL) {
+          atualizado.consumoMedio = statsRest.consumoMedioRealKmL;
+        }
+        return atualizado;
+      });
+    }
+
     const novaAuditoria = [
       criarRegistroAuditoria({
         entidade: 'abastecimento',
@@ -185,11 +239,33 @@
       ...carregarAuditoria(userId)
     ].slice(0, 500);
 
-    return executarTransacaoStorage([
+    const veiculoAtivoAtual = veiculos.find((v) => v.id === obterVeiculoAtivoId(userId)) || veiculos[0];
+    const ops = [
       { chaveCompleta: obterChaveV3(CHAVES_V3.ABASTECIMENTOS, userId), valor: novaLista },
+      { chaveCompleta: obterChaveV3(CHAVES_V3.VEICULOS, userId), valor: veiculos },
       { chaveCompleta: obterChaveV3(CHAVES_V3.LANCAMENTOS_CAIXA, userId), valor: novoCaixa },
       { chaveCompleta: obterChaveV3(CHAVES_V3.AUDITORIA, userId), valor: novaAuditoria }
-    ]);
+    ];
+    if (typeof CHAVE_CONFIG_VEICULO === 'string' && veiculoAtivoAtual) {
+      ops.push({
+        chaveCompleta: obterChaveV3(CHAVE_CONFIG_VEICULO, userId),
+        valor: {
+          versaoSchema: 2,
+          modelo: veiculoAtivoAtual.modelo,
+          precoCombustivel: veiculoAtivoAtual.precoCombustivel,
+          consumoMedio: veiculoAtivoAtual.consumoMedio,
+          metaKmDiaria: veiculoAtivoAtual.metaKmDiaria,
+          reservaManutencaoKm: veiculoAtivoAtual.reservaManutencaoKm,
+          reservaPneusKm: veiculoAtivoAtual.reservaPneusKm,
+          depreciacaoKm: veiculoAtivoAtual.depreciacaoKm || 0,
+          hodometroAtualKm: veiculoAtivoAtual.hodometroAtualKm || 0,
+          metaLucroKm: veiculoAtivoAtual.metaLucroKm,
+          metaLucroHora: veiculoAtivoAtual.metaLucroHora
+        }
+      });
+    }
+
+    return executarTransacaoStorage(ops);
   }
 
   /**
@@ -213,7 +289,11 @@
     }
 
     const novaMnt = validacao.dados;
-    const novaLista = [novaMnt, ...carregarManutencoes(userId)];
+    const listaAtualMnt = carregarManutencoes(userId);
+    const existeMnt = listaAtualMnt.some((m) => m.id === novaMnt.id);
+    const novaLista = existeMnt
+      ? listaAtualMnt.map((m) => (m.id === novaMnt.id ? novaMnt : m))
+      : [novaMnt, ...listaAtualMnt];
 
     const veiculos = carregarVeiculos(userId).map((v) => {
       if (v.id !== novaMnt.veiculoId) return v;
@@ -241,6 +321,9 @@
       });
       if (!cxRes.ok) return { ok: false, erro: cxRes.erros.join(' ') };
       novoCaixa = upsertLancamentoPorOrigem(novoCaixa, cxRes.dados);
+    } else {
+      // Se editada para valor 0, remove lançamento vinculado antigo para não manter despesa obsoleta
+      novoCaixa = removerLancamentoPorOrigem(novoCaixa, 'manutencao', novaMnt.id);
     }
 
     const novaAuditoria = [
@@ -271,16 +354,37 @@
     };
   }
 
+  function editarManutencaoCasoUso(id, alteracoes, opcoes = {}) {
+    const userId = exigirUsuarioAtivo(opcoes.userId);
+    if (!userId) return { ok: false, erro: 'Sessão de usuário obrigatória.' };
+    const atual = carregarManutencoes(userId).find((m) => m.id === id);
+    if (!atual) return { ok: false, erro: 'Manutenção não encontrada.' };
+    return registrarManutencaoCasoUso(
+      { ...atual, ...alteracoes, id: atual.id, criadoEmISO: atual.criadoEmISO },
+      { ...opcoes, userId }
+    );
+  }
+
   function excluirManutencaoCasoUso(id, opcoes = {}) {
     const userId = exigirUsuarioAtivo(opcoes.userId);
     if (!userId) return { ok: false, erro: 'Sessão de usuário obrigatória.' };
 
     const novaLista = carregarManutencoes(userId).filter((m) => m.id !== id);
     const novoCaixa = removerLancamentoPorOrigem(carregarLancamentosCaixa(userId), 'manutencao', id);
+    const novaAuditoria = [
+      criarRegistroAuditoria({
+        entidade: 'manutencao',
+        entidadeId: id,
+        acao: 'excluir',
+        resumo: 'Manutenção e lançamento vinculado removidos'
+      }),
+      ...carregarAuditoria(userId)
+    ].slice(0, 500);
 
     return executarTransacaoStorage([
       { chaveCompleta: obterChaveV3(CHAVES_V3.MANUTENCOES, userId), valor: novaLista },
-      { chaveCompleta: obterChaveV3(CHAVES_V3.LANCAMENTOS_CAIXA, userId), valor: novoCaixa }
+      { chaveCompleta: obterChaveV3(CHAVES_V3.LANCAMENTOS_CAIXA, userId), valor: novoCaixa },
+      { chaveCompleta: obterChaveV3(CHAVES_V3.AUDITORIA, userId), valor: novaAuditoria }
     ]);
   }
 
@@ -296,7 +400,15 @@
       corrida.realizado.receitaLiquida !== undefined
         ? Number(corrida.realizado.receitaLiquida)
         : Number(corrida.realizado.valorRecebido || 0) - Number(corrida.realizado.taxaDescontada || 0);
-    if (receitaLiq <= 0) return { ok: true, ignorado: true };
+    if (receitaLiq <= 0) {
+      const caixaLimpo = removerLancamentoPorOrigem(
+        carregarLancamentosCaixa(userId),
+        'corrida',
+        corrida.id
+      );
+      salvarLancamentosCaixa(caixaLimpo, userId);
+      return { ok: true, ignorado: true };
+    }
 
     const dtISO = corrida.realizado.concluidaEmISO || corrida.dataHoraISO || new Date().toISOString();
     const dataChave =
@@ -569,8 +681,10 @@
   const PlatformService = {
     obterContextoCompletoUsuario,
     registrarAbastecimentoCasoUso,
+    editarAbastecimentoCasoUso,
     excluirAbastecimentoCasoUso,
     registrarManutencaoCasoUso,
+    editarManutencaoCasoUso,
     excluirManutencaoCasoUso,
     sincronizarCorridaConcluidaNoCaixa,
     removerCorridaDoCaixa,

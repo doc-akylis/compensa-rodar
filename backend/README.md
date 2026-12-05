@@ -18,4 +18,4 @@ $env:COMPENSA_CORS_ORIGIN = "https://doc-akylis.github.io"
 node backend/server.js
 ```
 
-> **Nota de Infraestrutura:** o backend está implementado e coberto por testes HTTP automatizados (`tests/backend_sync.test.js`), mas **não é hospedado no GitHub Pages** — requer provisionamento em VPS, Render, Railway, Cloud Run ou servidor próprio com HTTPS para uso em produção.
+> **Nota de Infraestrutura e Transição (B8):** o provedor oficial principal de autenticação e nuvem do projeto passou a ser **Supabase Auth + PostgreSQL com RLS** (ver [docs/ARQUITETURA_SUPABASE.md](../docs/ARQUITETURA_SUPABASE.md) e `supabase/migrations/`). Este diretório `backend/` e `src/infrastructure/sync-client.js` permanecem preservados em modo de transição/compatibilidade local auto-hospedada enquanto a instância remota Supabase não estiver provisionada em produção, evitando remoção prematura e mantendo todos os testes de regressão operacionais.
