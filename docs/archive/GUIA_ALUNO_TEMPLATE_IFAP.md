@@ -1,5 +1,7 @@
 # Guia Prático do Aluno: Personalização, Deploy e Registro no INPI
 
+> **Documento histórico (arquivado):** material herdado do template pedagógico original (`pwa-template-ifap`), mantido apenas para registro histórico. As instruções de registro e geração de hash SHA-512 do **Compensa Rodar?** foram organizadas em [`docs/legal/REGISTRO_INPI.md`](../legal/REGISTRO_INPI.md).
+
 Este guia mostra, passo a passo, como transformar este template no **seu próprio aplicativo**, colocá-lo no ar gratuitamente no **GitHub Pages** e gerar o **Hash SHA-512** para o registro de software no **INPI**.
 
 ---

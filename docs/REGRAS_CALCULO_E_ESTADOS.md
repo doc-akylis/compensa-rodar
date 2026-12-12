@@ -1,6 +1,8 @@
-# Regras de Cálculo Financeiro, Ciclo de Vida e Persistência (v2)
+# Regras de Cálculo Financeiro, Ciclo de Vida e Persistência
 
-Este documento descreve as regras matemáticas, os estados do ciclo de vida das corridas, o modelo de dados v2 e a estratégia de migração do aplicativo **Compensa Rodar?**.
+> **Nota de evolução:** Este documento descreve a base matemática do simulador, do ciclo de vida das corridas, da persistência v2 e do Dashboard Financeiro. As extensões da plataforma v3 (aritmética em centavos inteiros `BigInt` / `HALF_UP`, snapshot `parametrosSnapshot` no fechamento, prevenção de dupla contagem no fluxo de caixa, abastecimento, manutenção e schema local `v3`) estão documentadas em [`AUDITORIA_FINANCEIRA.md`](./AUDITORIA_FINANCEIRA.md), [`ADR-002`](./adr/ADR-002-precisao-monetaria-e-fonte-unica-contabil.md) e [`ADR-003`](./adr/ADR-003-persistencia-v3-migracoes-e-sync-opcional.md).
+
+Este documento descreve as regras matemáticas, os estados do ciclo de vida das corridas, o modelo de dados base e a estratégia de migração do aplicativo **Compensa Rodar?**.
 
 ---
 
@@ -120,4 +122,4 @@ $$\text{Taxa de Aceitação} = \frac{\text{Aceitas} + \text{Concluídas} + \text
 
 - **Metas diárias persistentes (`metaDiariaFaturamento` e `metaDiariaLucro`):** cada meta pode ser ativada/desativada individualmente e escalada pelo número de dias do intervalo selecionado; se ativa com valor `<= 0`, exibe estado orientativo sem divisão por zero. Incluídas em `gerarBackupUsuario()` e compatíveis com backups antigos que não possuam a chave `metasFinanceiras`.
 - **Desempenho por plataforma:** ordenado por `lucroLiquido` decrescente; corridas sem plataforma identificada são agrupadas em `"Sem identificação"`.
-- **Visualizações gráficas:** renderizadas localmente em **SVG nativo** (evolução do faturamento bruto, evolução do lucro líquido com linha tracejada em `R$ 0` e hachura para prejuízo, comparação bruto × taxas × despesas × lucro e comparação por plataforma), preservando totais exatos e funcionamento 100% offline via Service Worker `compensa-rodar-cache-v3`.
+- **Visualizações gráficas:** renderizadas localmente em **SVG nativo** (evolução do faturamento bruto, evolução do lucro líquido com linha tracejada em `R$ 0` e hachura para prejuízo, comparação bruto × taxas × despesas × lucro e comparação por plataforma), preservando totais exatos e funcionamento 100% offline via Service Worker `compensa-rodar-cache-v6`.

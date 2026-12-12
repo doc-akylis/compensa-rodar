@@ -1,5 +1,7 @@
 # Status da Versão de Pitch — Compensa Rodar?
 
+> **Documento histórico (arquivado):** registro preservado da versão de demonstração do pitch (Etapas 1–3). Para o estado oficial atual do produto (**v1.0.0**), consulte [`docs/STATUS_FINAL_PRODUTO.md`](../STATUS_FINAL_PRODUTO.md).
+
 Documento consolidado da versão de demonstração (**Etapas 1, 2 e 3**) antes da publicação definitiva.
 
 ---
