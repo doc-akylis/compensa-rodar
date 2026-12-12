@@ -140,6 +140,8 @@ function criarAmbienteApp(storagePersonalizado) {
     'src/infrastructure/supabase-migration.js',
     'src/infrastructure/platform-adapters.js',
     'src/infrastructure/sync-client.js',
+    'src/infrastructure/pwa-install.js',
+    'src/infrastructure/screen-share-capture.js',
     'src/application/platform-service.js',
     'dashboard.js',
     'src/presentation/platform-ui.js'

@@ -108,10 +108,10 @@ function criarAmbienteSW(opcoes = {}) {
       listeners.activate({ waitUntil: (prom) => { p = prom; } });
       await p;
     },
-    dispararFetch: async (url, { method = 'GET', mode = 'cors' } = {}) => {
+    dispararFetch: async (url, { method = 'GET', mode = 'cors', headers = null } = {}) => {
       let p = null;
       listeners.fetch({
-        request: { url, method, mode },
+        request: { url, method, mode, headers },
         respondWith: (prom) => { p = prom; }
       });
       return p ? await p : undefined;
@@ -124,40 +124,72 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
     const sw = criarAmbienteSW();
     await sw.dispararInstall();
 
-    const cacheV5 = sw.cachesMap.get('compensa-rodar-cache-v5');
-    assert.ok(cacheV5);
-    assert.ok(cacheV5.has('./index.html'));
-    assert.ok(cacheV5.has('./assets/tailwind.css'));
-    assert.ok(cacheV5.has('./assets/icons.js'));
-    assert.ok(cacheV5.has('./assets/vendor/supabase.min.js'));
-    assert.ok(cacheV5.has('./storage.js'));
-    assert.ok(cacheV5.has('./analytics.js'));
-    assert.ok(cacheV5.has('./src/domain/money.js'));
-    assert.ok(cacheV5.has('./src/infrastructure/storage-v3.js'));
-    assert.ok(cacheV5.has('./src/infrastructure/supabase-client.js'));
-    assert.ok(cacheV5.has('./src/infrastructure/supabase-auth.js'));
-    assert.ok(cacheV5.has('./src/infrastructure/offline-sync.js'));
-    assert.ok(cacheV5.has('./src/infrastructure/supabase-migration.js'));
-    assert.ok(cacheV5.has('./src/application/platform-service.js'));
-    assert.ok(cacheV5.has('./src/presentation/platform-ui.js'));
+    const cacheV6 = sw.cachesMap.get('compensa-rodar-cache-v6');
+    assert.ok(cacheV6);
+    assert.ok(cacheV6.has('./index.html'));
+    assert.ok(cacheV6.has('./assets/tailwind.css'));
+    assert.ok(cacheV6.has('./assets/icons.js'));
+    assert.ok(cacheV6.has('./assets/icons/icon-192.png'));
+    assert.ok(cacheV6.has('./assets/icons/icon-512.png'));
+    assert.ok(cacheV6.has('./assets/icons/icon-maskable-192.png'));
+    assert.ok(cacheV6.has('./assets/icons/icon-maskable-512.png'));
+    assert.ok(cacheV6.has('./assets/icons/apple-touch-icon.png'));
+    assert.ok(cacheV6.has('./assets/vendor/supabase.min.js'));
+    assert.ok(cacheV6.has('./storage.js'));
+    assert.ok(cacheV6.has('./analytics.js'));
+    assert.ok(cacheV6.has('./src/domain/money.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/storage-v3.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/supabase-client.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/supabase-auth.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/offline-sync.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/supabase-migration.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/pwa-install.js'));
+    assert.ok(cacheV6.has('./src/infrastructure/screen-share-capture.js'));
+    assert.ok(cacheV6.has('./src/application/platform-service.js'));
+    assert.ok(cacheV6.has('./src/presentation/platform-ui.js'));
   });
 
-  it('2. Carregamento online responde pela rede e ignora erros HTTP sem poluir o cache', async () => {
+  it('2. Carregamento online responde pela rede, ignora erros HTTP e nunca cacheia rotas privadas/auth/sync', async () => {
     const sw = criarAmbienteSW({
       fetchFn: async (req) => {
         const url = typeof req === 'string' ? req : req.url;
         if (url.includes('erro500')) return new (class { constructor(){ this.status=500; this.ok=false; this.type='basic'; } clone(){return this;} })();
+        if (url.includes('privado-nostore')) {
+          return new (class {
+            constructor() {
+              this.status = 200;
+              this.ok = true;
+              this.type = 'basic';
+              this.body = 'secret';
+              this.headers = { get: (k) => (k.toLowerCase() === 'cache-control' ? 'no-store' : null) };
+            }
+            clone() { return this; }
+          })();
+        }
         return new (class { constructor(){ this.status=200; this.ok=true; this.type='basic'; this.body='vivo'; } clone(){return this;} })();
       }
     });
 
     const respOk = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/app.js');
     assert.equal(respOk.status, 200);
-    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v5').has('https://doc-akylis.github.io/compensa-rodar/app.js'));
+    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v6').has('https://doc-akylis.github.io/compensa-rodar/app.js'));
 
     const respErro = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/erro500');
     assert.equal(respErro.status, 500);
-    assert.equal(sw.cachesMap.get('compensa-rodar-cache-v5').has('https://doc-akylis.github.io/compensa-rodar/erro500'), false);
+    assert.equal(sw.cachesMap.get('compensa-rodar-cache-v6').has('https://doc-akylis.github.io/compensa-rodar/erro500'), false);
+
+    // Rotas /api/, /auth/, /rest/v1/ ou com header Authorization NÃO são interceptadas nem cacheadas
+    const apiBypass = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/api/sync');
+    assert.equal(apiBypass, undefined);
+    const authBypass = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/app.js', {
+      headers: { get: (k) => (k.toLowerCase() === 'authorization' ? 'Bearer segredo' : null) }
+    });
+    assert.equal(authBypass, undefined);
+
+    // Respostas com Cache-Control: no-store não entram no cache
+    const noStoreResp = await sw.dispararFetch('https://doc-akylis.github.io/compensa-rodar/privado-nostore');
+    assert.equal(noStoreResp.status, 200);
+    assert.equal(sw.cachesMap.get('compensa-rodar-cache-v6').has('https://doc-akylis.github.io/compensa-rodar/privado-nostore'), false);
   });
 
   it('3. Carregamento offline usa cache e aplica fallback para index.html somente em navegação', async () => {
@@ -167,7 +199,7 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
       }
     });
     // Pre-aquece cache em estado inicial simulando instalação prévia
-    const cache = await sw.cachesAPI.open('compensa-rodar-cache-v5');
+    const cache = await sw.cachesAPI.open('compensa-rodar-cache-v6');
     await cache.put('./index.html', new sw.MockResponse('<html>app</html>', { status: 200 }));
     await cache.put('./style.css', new sw.MockResponse('body{}', { status: 200 }));
 
@@ -187,7 +219,8 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
         'compensa-rodar-cache-v2': { './index.html': 'old-v2' },
         'compensa-rodar-cache-v3': { './index.html': 'old-v3' },
         'compensa-rodar-cache-v4': { './index.html': 'old-v4' },
-        'compensa-rodar-cache-v5': { './index.html': 'new' },
+        'compensa-rodar-cache-v5': { './index.html': 'old-v5' },
+        'compensa-rodar-cache-v6': { './index.html': 'new' },
         'outro-app-ifap-cache-v1': { './index.html': 'keep' }
       }
     });
@@ -197,7 +230,8 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
     assert.equal(sw.cachesMap.has('compensa-rodar-cache-v2'), false);
     assert.equal(sw.cachesMap.has('compensa-rodar-cache-v3'), false);
     assert.equal(sw.cachesMap.has('compensa-rodar-cache-v4'), false);
-    assert.equal(sw.cachesMap.has('compensa-rodar-cache-v5'), true);
+    assert.equal(sw.cachesMap.has('compensa-rodar-cache-v5'), false);
+    assert.equal(sw.cachesMap.has('compensa-rodar-cache-v6'), true);
     assert.equal(sw.cachesMap.has('outro-app-ifap-cache-v1'), true);
   });
 
@@ -279,6 +313,8 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
       'src/infrastructure/supabase-migration.js',
       'src/infrastructure/platform-adapters.js',
       'src/infrastructure/sync-client.js',
+      'src/infrastructure/pwa-install.js',
+      'src/infrastructure/screen-share-capture.js',
       'src/application/platform-service.js',
       'src/presentation/platform-ui.js'
     ];
@@ -346,6 +382,117 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
     let p = Promise.resolve();
     listeners.install({ waitUntil: (prom) => { p = prom; } });
     await p; // Não deve lançar erro!
-    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v5').has('./index.html'));
+    assert.ok(sw.cachesMap.get('compensa-rodar-cache-v6').has('./index.html'));
+  });
+
+  it('7. Manifesto PWA completo (PNG 192/512 any+maskable, standalone, screenshots) e instalação beforeinstallprompt', async () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.id, './');
+    assert.equal(manifest.start_url, './index.html');
+    assert.equal(manifest.scope, './');
+    assert.equal(manifest.display, 'standalone');
+    assert.ok(manifest.name && manifest.short_name && manifest.description);
+
+    const png192 = manifest.icons.find((i) => i.sizes === '192x192' && i.type === 'image/png' && i.purpose === 'any');
+    const png512 = manifest.icons.find((i) => i.sizes === '512x512' && i.type === 'image/png' && i.purpose === 'any');
+    const mask192 = manifest.icons.find((i) => i.sizes === '192x192' && i.type === 'image/png' && i.purpose === 'maskable');
+    const mask512 = manifest.icons.find((i) => i.sizes === '512x512' && i.type === 'image/png' && i.purpose === 'maskable');
+    assert.ok(png192 && png512 && mask192 && mask512, 'Manifesto deve conter PNG 192/512 any e maskable');
+
+    for (const ic of manifest.icons) {
+      const p = path.join(ROOT_DIR, ic.src);
+      assert.equal(fs.existsSync(p), true, `Ícone ausente: ${ic.src}`);
+      assert.ok(fs.statSync(p).size > 500, `Ícone inválido: ${ic.src}`);
+    }
+    assert.ok(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 2);
+    for (const sc of manifest.screenshots) {
+      const p = path.join(ROOT_DIR, sc.src);
+      assert.equal(fs.existsSync(p), true, `Screenshot ausente: ${sc.src}`);
+      assert.ok(fs.statSync(p).size > 5000, `Screenshot inválido: ${sc.src}`);
+    }
+
+    // Testa ciclo real de beforeinstallprompt (aceite, cancelamento e appinstalled)
+    const PwaInstall = require(path.join(ROOT_DIR, 'src/infrastructure/pwa-install.js'));
+    PwaInstall.resetarEstadoInstalacaoParaTeste();
+
+    const listeners = {};
+    const mockWin = {
+      addEventListener: (ev, fn) => { listeners[ev] = fn; },
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+      navigator: { standalone: false },
+      document: { referrer: '' }
+    };
+
+    PwaInstall.inicializarInstalacaoPWA(mockWin);
+    assert.equal(PwaInstall.obterEstadoInstalacaoPWA().promptDisponivel, false);
+
+    // Cancelamento
+    let prevented = false;
+    listeners.beforeinstallprompt({
+      preventDefault: () => { prevented = true; },
+      prompt: async () => {},
+      userChoice: Promise.resolve({ outcome: 'dismissed' })
+    });
+    assert.equal(prevented, true);
+    assert.equal(PwaInstall.obterEstadoInstalacaoPWA().promptDisponivel, true);
+    const resCancel = await PwaInstall.acionarInstalacaoPWA();
+    assert.equal(resCancel.outcome, 'dismissed');
+    assert.equal(PwaInstall.obterEstadoInstalacaoPWA().instalado, false);
+
+    // Aceite e evento appinstalled
+    listeners.beforeinstallprompt({
+      preventDefault: () => {},
+      prompt: async () => {},
+      userChoice: Promise.resolve({ outcome: 'accepted' })
+    });
+    const resOk = await PwaInstall.acionarInstalacaoPWA();
+    assert.equal(resOk.ok, true);
+    assert.equal(resOk.outcome, 'accepted');
+    listeners.appinstalled();
+    assert.equal(PwaInstall.obterEstadoInstalacaoPWA().instalado, true);
+    assert.equal(PwaInstall.obterEstadoInstalacaoPWA().promptDisponivel, false);
+
+    // Instruções por navegador
+    assert.equal(PwaInstall.obterInstrucoesInstalacaoNavegador('Mozilla/5.0 (Linux; Android 14) Chrome/126').navegador, 'Chrome Android');
+    assert.equal(PwaInstall.obterInstrucoesInstalacaoNavegador('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)').navegador, 'iOS Safari');
+    assert.equal(PwaInstall.obterInstrucoesInstalacaoNavegador('Mozilla/5.0 (Linux; Android 14) SamsungBrowser/25').navegador, 'Samsung Internet');
+  });
+
+  it('8. Captura experimental no PWA (ScreenShareCapture): suporte honesto, parser OCR local e detecção de mudança', () => {
+    const ScreenShare = require(path.join(ROOT_DIR, 'src/infrastructure/screen-share-capture.js'));
+
+    // Celular sem getDisplayMedia sinaliza limitação com honestidade
+    const semSuporte = ScreenShare.verificarSuporteCapturaTelaPWA({}, {});
+    assert.equal(semSuporte.suportaDisplayMedia, false);
+    assert.ok(semSuporte.motivoLimitacao.includes('Android Companion'));
+
+    // Parser JS separa distância total de embarque sem misturar
+    const parsed = ScreenShare.interpretarTextoOfertaOCR(
+      'UberX\nR$ 34,00\nAté você: 2,0 km (5 min)\nDistância total: 12,0 km • Tempo total: 25 min'
+    );
+    assert.equal(parsed.ehOfertaProvavel, true);
+    assert.equal(parsed.plataforma, 'Uber');
+    assert.equal(parsed.valor, 34);
+    assert.equal(parsed.kmEmbarque, 2);
+    assert.equal(parsed.kmViagem, 10);
+    assert.equal(parsed.kmTotal, 12);
+    assert.equal(parsed.tempoEmbarqueMin, 5);
+    assert.equal(parsed.tempoViagemMin, 20);
+    assert.equal(parsed.confianca.distancia, 'alta');
+
+    // Campos ausentes nunca são inventados
+    const incompleto = ScreenShare.interpretarTextoOfertaOCR('99Pop\nR$ 22,00\nAceitar');
+    assert.equal(incompleto.ehOfertaProvavel, true);
+    assert.equal(incompleto.kmViagem, null);
+    assert.equal(incompleto.tempoViagemMin, null);
+    assert.ok(incompleto.pendencias.includes('distancia'));
+    assert.ok(incompleto.pendencias.includes('tempo'));
+
+    // Detector de mudança de frame pula quadros idênticos e detecta mudança real
+    const f1 = new Uint8Array(256).fill(100);
+    const f2 = new Uint8Array(256).fill(102);
+    const f3 = new Uint8Array(256).fill(180);
+    assert.equal(ScreenShare.houveMudancaRelevanteAssinatura(f1, f2), false);
+    assert.equal(ScreenShare.houveMudancaRelevanteAssinatura(f1, f3), true);
   });
 });

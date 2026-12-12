@@ -61,6 +61,200 @@ function renderizarPlataformaV3() {
   renderizarAssistenteUI(ctx);
   renderizarIntegracoesESyncUI(ctx);
   renderizarEstadoSupabaseUI();
+  renderizarEstadoInstalacaoPWAUI();
+  renderizarUsoStorageLocalUI();
+  renderizarEstadoCapturaTelaUI();
+}
+
+function renderizarUsoStorageLocalUI() {
+  const el = document.getElementById('perfil-uso-storage');
+  if (!el || typeof estimarUsoStorageLocal !== 'function') return;
+  const uso = estimarUsoStorageLocal();
+  el.textContent = `Armazenamento local usado: ${fmtNumUI(uso.kbEstimados, 1)} KB (${uso.percentualCota5MB}% de 5 MB) • 100% salvo neste dispositivo.`;
+}
+
+/* ==========================================================================
+   INSTALAÇÃO NATIVA PWA (CHROME / CHROMIUM)
+   ========================================================================== */
+
+function renderizarEstadoInstalacaoPWAUI(estadoRecebido) {
+  const estado =
+    estadoRecebido ||
+    (typeof obterEstadoInstalacaoPWA === 'function'
+      ? obterEstadoInstalacaoPWA()
+      : { instalado: false, promptDisponivel: false, instrucoes: { titulo: '', passos: [] } });
+
+  const btnHeader = document.getElementById('btn-instalar-pwa-header');
+  const btnAuth = document.getElementById('btn-instalar-pwa-auth');
+  const btnPerfil = document.getElementById('btn-instalar-pwa-perfil');
+  const badgeInstalado = document.getElementById('pwa-install-badge');
+  const statusEl = document.getElementById('pwa-install-status');
+  const instrEl = document.getElementById('pwa-install-instrucoes');
+
+  const mostrarPrompt = Boolean(estado.promptDisponivel && !estado.instalado);
+  if (btnHeader) btnHeader.classList.toggle('hidden', !mostrarPrompt);
+  if (btnAuth) btnAuth.classList.toggle('hidden', !mostrarPrompt);
+  if (btnPerfil) btnPerfil.classList.toggle('hidden', !mostrarPrompt);
+
+  if (badgeInstalado) {
+    badgeInstalado.textContent = estado.instalado
+      ? 'Instalado'
+      : mostrarPrompt
+        ? 'Pronto p/ instalar'
+        : 'Via navegador';
+    badgeInstalado.className = estado.instalado
+      ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800'
+      : mostrarPrompt
+        ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#3CE393]/30 text-[#0A2623]'
+        : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+  }
+
+  if (statusEl) {
+    if (estado.instalado) {
+      statusEl.textContent = 'O Compensa Rodar? já está instalado e rodando em modo aplicativo (standalone) neste aparelho.';
+    } else if (mostrarPrompt) {
+      statusEl.textContent = 'Instale direto na tela inicial pelo Chrome para abrir em tela cheia e usar sem internet.';
+    } else {
+      statusEl.textContent = 'Seu navegador ainda não liberou o botão automático agora. Você pode instalar manualmente em poucos segundos:';
+    }
+  }
+
+  if (instrEl) {
+    if (estado.instalado) {
+      instrEl.classList.add('hidden');
+      instrEl.innerHTML = '';
+    } else {
+      const info = estado.instrucoes || { titulo: 'Como instalar', passos: [] };
+      instrEl.classList.remove('hidden');
+      instrEl.innerHTML = `
+        <strong class="block text-[11px] font-bold text-slate-700 mb-1">${escUI(info.titulo)}</strong>
+        <ol class="list-decimal pl-4 space-y-0.5 text-[11px] text-slate-600">
+          ${(info.passos || []).map((p) => `<li>${escUI(p)}</li>`).join('')}
+        </ol>
+      `;
+    }
+  }
+}
+
+async function instalarAppPWAUI() {
+  if (typeof acionarInstalacaoPWA !== 'function') return;
+  const res = await acionarInstalacaoPWA();
+  renderizarEstadoInstalacaoPWAUI();
+  if (typeof mostrarSnackBar === 'function') {
+    mostrarSnackBar(res.mensagem);
+  }
+}
+
+/* ==========================================================================
+   CAPTURA EXPERIMENTAL DE TELA NO NAVEGADOR (GETDISPLAYMEDIA + PARSER LOCAL)
+   ========================================================================== */
+
+function aplicarOfertaParseadaNoSimuladorUI(oferta, origemRotulo) {
+  if (!oferta || !oferta.ehOfertaProvavel || typeof aplicarOfertaRecebidaNoSimulador !== 'function') {
+    return false;
+  }
+  const adaptada = {
+    presente: true,
+    valido: true,
+    origem: origemRotulo || 'pwa_ocr_experimental',
+    conferido: false,
+    oferta: {
+      plataforma: oferta.plataforma || 'Uber',
+      valor: oferta.valor,
+      kmEmbarque: oferta.kmEmbarque,
+      kmViagem: oferta.kmViagem,
+      tempoEmbarqueMin: oferta.tempoEmbarqueMin,
+      tempoViagemMin: oferta.tempoViagemMin
+    },
+    pendencias: oferta.pendencias || [],
+    observacoes: oferta.observacoes || [],
+    avisos: oferta.avisos || []
+  };
+  return aplicarOfertaRecebidaNoSimulador(adaptada);
+}
+
+function renderizarEstadoCapturaTelaUI(estadoRecebido) {
+  const estado =
+    estadoRecebido ||
+    (typeof obterEstadoCapturaTelaPWA === 'function'
+      ? obterEstadoCapturaTelaPWA()
+      : { suportado: false, ativo: false, status: 'inativa', mensagem: '' });
+
+  const badge = document.getElementById('pwa-capture-badge');
+  const msgEl = document.getElementById('pwa-capture-status');
+  const btnStart = document.getElementById('btn-iniciar-captura-pwa');
+  const btnStop = document.getElementById('btn-parar-captura-pwa');
+
+  if (badge) {
+    badge.textContent = estado.ativo ? 'Captura ativa' : estado.suportado ? 'Experimental' : 'Use no Android App';
+    badge.className = estado.ativo
+      ? 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800'
+      : 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600';
+  }
+  if (msgEl) {
+    msgEl.textContent = estado.ativo
+      ? estado.mensagem
+      : estado.motivoLimitacao || estado.mensagem || 'Compartilhamento de tela 100% local e sob sua autorização.';
+  }
+  if (btnStart) {
+    btnStart.disabled = !estado.suportado || estado.ativo;
+    btnStart.classList.toggle('hidden', estado.ativo);
+  }
+  if (btnStop) {
+    btnStop.classList.toggle('hidden', !estado.ativo);
+  }
+}
+
+async function iniciarCapturaTelaPWAUI() {
+  if (typeof iniciarCapturaTelaPWA !== 'function') return;
+  const res = await iniciarCapturaTelaPWA({
+    intervaloMs: 2500,
+    onOfertaDetectada: (oferta) => {
+      aplicarOfertaParseadaNoSimuladorUI(oferta, 'pwa_screen_share');
+    }
+  });
+  renderizarEstadoCapturaTelaUI();
+  if (typeof mostrarSnackBar === 'function') {
+    mostrarSnackBar(
+      res.ok
+        ? 'Compartilhamento de tela ativo (processamento 100% local).'
+        : res.erro || 'Não foi possível compartilhar a tela.'
+    );
+  }
+}
+
+function pararCapturaTelaPWAUI() {
+  if (typeof pararCapturaTelaPWA === 'function') {
+    pararCapturaTelaPWA('Compartilhamento interrompido pelo motorista.');
+  }
+  renderizarEstadoCapturaTelaUI();
+  if (typeof mostrarSnackBar === 'function') {
+    mostrarSnackBar('Compartilhamento de tela encerrado.');
+  }
+}
+
+function aplicarTextoOfertaManualPWAUI() {
+  const campo = document.getElementById('PwaTextoOfertaColada');
+  if (!campo || typeof interpretarTextoOfertaOCR !== 'function') return;
+  const texto = String(campo.value || '').trim();
+  if (!texto) {
+    mostrarSnackBar('Cole o texto da oferta (ex.: UberX R$ 28,50 8,5 km 20 min).');
+    return;
+  }
+  const parsed = interpretarTextoOfertaOCR(texto);
+  if (!parsed.ehOfertaProvavel) {
+    mostrarSnackBar('Não foi possível identificar uma oferta válida nesse texto. Preencha manualmente.');
+    return;
+  }
+  aplicarOfertaParseadaNoSimuladorUI(parsed, 'pwa_parser_texto');
+  campo.value = '';
+  if (typeof mostrarSnackBar === 'function') {
+    mostrarSnackBar(
+      parsed.pendencias.length > 0
+        ? 'Oferta lida! Confira os campos pendentes no simulador.'
+        : 'Oferta preenchida no simulador! Confira o veredito.'
+    );
+  }
 }
 
 /* ==========================================================================
@@ -1031,6 +1225,9 @@ function renderizarEstadoSupabaseUI() {
   const badgeHeader = document.getElementById('badge-status-sync');
   if (badgeHeader) {
     badgeHeader.textContent = metaEstado.texto;
+    // Modo local padrão não polui o cabeçalho com avisos desnecessários de sincronização
+    const mostrarNoHeader = Boolean(cfg.configurado || sync.estado !== 'local_offline');
+    badgeHeader.classList.toggle('hidden', !mostrarNoHeader);
   }
 
   const badgePerfil = document.getElementById('supabase-estado-badge');
@@ -1320,6 +1517,13 @@ if (typeof module !== 'undefined' && module.exports) {
     confirmarMigracaoSupabaseUI,
     abrirModalConflitosSyncUI,
     fecharModalConflitosSync,
-    resolverConflitoSyncUI
+    resolverConflitoSyncUI,
+    renderizarUsoStorageLocalUI,
+    renderizarEstadoInstalacaoPWAUI,
+    instalarAppPWAUI,
+    renderizarEstadoCapturaTelaUI,
+    iniciarCapturaTelaPWAUI,
+    pararCapturaTelaPWAUI,
+    aplicarTextoOfertaManualPWAUI
   };
 }

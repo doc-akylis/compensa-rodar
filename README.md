@@ -1,103 +1,113 @@
-# Compensa Rodar? — Plataforma Integrada de Gestão Financeira para Motoristas
+# Compensa Rodar? — Calculadora e Gestão Financeira Offline para Motoristas
 
-> **PWA Offline-First + Android Companion OCR + Backend Opcional de Sincronização**
+> **PWA Instalável no Chrome (100% Offline-First) • Leitor Automático Android (MediaProjection + ML Kit OCR) • Nuvem Supabase Opcional**
 >
-> Plataforma modular de análise de viabilidade de corridas, gestão financeira operacional e inteligência local para motoristas de aplicativo (Uber, 99, InDrive e Particular).
+> Aplicativo mobile-first para motoristas de **Uber, 99, InDrive e Particular** avaliarem em segundos se uma corrida compensa e acompanharem lucro líquido real, custos operacionais, abastecimentos e manutenções — **sem precisar de conta online nem internet**.
 
 ---
 
-## 1. Visão Geral e Módulos Integrados
+## 1. Aplicação Publicada e Instalação Rápida
 
-O **Compensa Rodar?** evoluiu de uma calculadora rápida de corridas para uma plataforma unificada com arquitetura em camadas (`Presentation`, `Application`, `Domain` e `Infrastructure`), mantendo operação **100% offline-first** no GitHub Pages e fonte única de verdade contábil:
-
-- **Perfis Locais sem Senha em Texto Puro (`auth.js`):** Isolamento completo de dados por usuário e migração automática idempotente `v1/v2 → v3`.
-- **Motor Financeiro Único (`calculator.js`, `src/domain/money.js`, `src/domain/financial-engine.js`):** Precisão em centavos inteiros (`HALF_UP`), taxas independentes por plataforma, depreciação por km, margem líquida %, ponto de equilíbrio e separação explícita entre custos estimados do simulador e resultados realizados.
-- **Simulador, Ofertas e Fechamento (`calculator.js`, `dashboard.js`, `src/domain/entities.js`):** Máquina de estados validada (`ofertada → aceita/recusada`, `aceita → concluida/cancelada`), histórico rastreável de ofertas e reconciliação exata no fechamento.
-- **Dashboard Financeiro & Analytics (`analytics.js`, `dashboard.js`):** Filtros de período (Hoje, Ontem, 7d, 30d, Semana, Mês, Personalizado e Tudo), gráficos SVG nativos, comparação entre períodos e panorama consolidado.
-- **Abastecimento Inteligente (`src/domain/fuel.js`):** Cálculo real de consumo (`km/L`) entre tanques cheios com acumulação de abastecimentos parciais, detecção de regressão de hodômetro e outliers, sincronizando preço/consumo do veículo e o livro-caixa sem duplicidade.
-- **Frota Multi-Veículos e Manutenção Preventiva (`src/domain/maintenance.js`):** Suporte a múltiplos veículos, 10 categorias de manutenção e alertas automáticos por data (`≤ 15 dias`) e hodômetro (`≤ 500 km`), integrados ao fluxo de caixa.
-- **Custos Fixos e Fluxo de Caixa (`expenses.js`, `src/domain/cashflow.js`):** Rateio exclusivo (Diário, Por KM ou Por Hora), separação entre receitas/despesas **operacionais** e **pessoais**, e proteção anti-duplicidade (`origemContabil + origemId`).
-- **Metas Multi-Período e Projeções (`src/domain/goals.js`):** Metas diárias, semanais e mensais (faturamento, lucro, horas, km e economia) com projeções lineares transparentemente rotuladas como estimativas.
-- **Relatórios Combináveis e Importação/Exportação (`src/domain/reports.js`, `src/infrastructure/platform-adapters.js`):** Filtros combinados, exportação CSV UTF-8 com proteção contra CSV Formula Injection e importação CSV idempotente.
-- **Mapas & Inteligência Regional (`src/domain/maps.js`):** Visualização SVG offline padrão com contrato de provedor substituível e consentimento explícito para GPS.
-- **Assistente Financeiro Local (`src/domain/assistant.js`):** Diagnósticos, alertas e Q&A determinísticos 100% offline, com contrato substituível para IA externa protegido por consentimento explícito e remoção de PII.
-- **Android Companion OCR (`android-companion/`):** Captura local sob demanda (`MediaProjection` + ML Kit OCR on-device), histórico em memória de sessão, zero permissão de rede/acessibilidade e envio por deep link (`?oferta=`) ao simulador.
-- **Backend Opcional de Sincronização (`backend/`, `src/infrastructure/sync-client.js`):** API HTTP Node.js zero-dependências com `scrypt`, tokens HMAC-SHA256 revogáveis, isolamento por usuário e `POST /api/sync` idempotente.
+- **Endereço oficial (GitHub Pages):** https://doc-akylis.github.io/compensa-rodar/
+- **Instalação direta pelo Chrome (Android e Desktop):**
+  1. Acesse https://doc-akylis.github.io/compensa-rodar/ pelo Google Chrome.
+  2. Toque no botão **"Instalar aplicativo"** (ou menu `⋮` → *Instalar aplicativo* / *Adicionar à tela inicial*).
+  3. O app será instalado com ícones PNG oficiais (`192×192` e `512×512` `any`/`maskable`), abrirá em tela cheia (`standalone`) e funcionará offline via Service Worker (`compensa-rodar-cache-v6`).
 
 ---
 
-## 2. Aplicação Online e Documentação
+## 2. Recursos Principais
 
-- **PWA Publicado (GitHub Pages):** https://doc-akylis.github.io/compensa-rodar/
+- **Modo Local como Padrão (Zero Atrito):** perfis locais isolados sem senhas em texto puro, persistência atômica (`storage.js` + `storage-v3.js`), migração idempotente `v1/v2 → v3` e backup/restauração JSON com checksum `FNV-1a-32`.
+- **Interface Simplificada Mobile-First:**
+  - **Simulador Rápido:** valor, distância, tempo, plataforma e veredito direto (**COMPENSA**, **ATENÇÃO**, **NÃO COMPENSA**), com lucro estimado, ganho/hora e ganho/km visíveis de imediato e detalhes de custos/taxas recolhidos em seções expansíveis.
+  - **Resumo Financeiro (Dashboard):** lucro líquido em destaque no topo, acompanhado de faturamento, despesas, horas trabalhadas, km rodados, média/hora e média/km; metas, gráficos SVG nativos, comparações e produtividade detalhada recolhidos em acordeões limpos.
+  - **Finanças, Veículo e Ferramentas Extras:** custos fixos (rateio Diário, Por KM ou Por Hora), fluxo de caixa operacional vs. pessoal, abastecimento com cálculo real entre tanques cheios, multi-veículos, manutenção preventiva com alertas, metas, relatórios CSV, mapas offline e assistente local.
+- **Motor Financeiro Auditado (`src/domain/money.js`, `calculator.js`, `src/domain/financial-engine.js`):** centavos inteiros `BigInt`/`HALF_UP` sem deriva de ponto flutuante, snapshot histórico no fechamento e separação contábil anti-dupla contagem.
+- **Android Companion (`android-companion/` v1.0.0):** captura contínua autorizada via `MediaProjection` + `Foreground Service` + ML Kit OCR 100% local (sem permissão `INTERNET` e sem `AccessibilityService`), `ContinuousCaptureProcessor` sem sobreposição de OCR, descarte de frames ocupados/inalterados, detecção de `FLAG_SECURE`, 7 estados visíveis, confiança por campo, separação entre distância até embarque/viagem/total e deep link direto para o simulador.
+- **Captura Experimental no Navegador (`src/infrastructure/screen-share-capture.js`):** compartilhamento explícito via `getDisplayMedia` (desktop/navegadores compatíveis) + parser local de texto de oferta, mantendo o Android Companion como canal principal no celular.
+- **Supabase Opcional (`supabase/migrations/`, `src/infrastructure/supabase-*.js`, `offline-sync.js`):** migrações PostgreSQL em centavos `BIGINT`, RLS forçado em 14 tabelas, SDK oficial empacotado localmente (`assets/vendor/supabase.min.js`), fila offline-first e migração controlada — permanece **desabilitado por padrão** até o usuário configurar `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`.
+- **Backend Próprio (Legado / Opcional em `backend/`):** servidor Node.js zero-dependências endurecido (scrypt, HMAC-SHA256, rate limit, escrita atômica concorrente), mantido apenas para compatibilidade e fora do fluxo obrigatório.
+
+---
+
+## 3. Documentação Oficial
+
+- **Status Final do Produto (Guia Completo e Pendências Honestas):** [docs/STATUS_FINAL_PRODUTO.md](./docs/STATUS_FINAL_PRODUTO.md)
 - **Regras de Cálculo e Estados:** [docs/REGRAS_CALCULO_E_ESTADOS.md](./docs/REGRAS_CALCULO_E_ESTADOS.md)
 - **Auditoria Financeira Independente:** [docs/AUDITORIA_FINANCEIRA.md](./docs/AUDITORIA_FINANCEIRA.md)
 - **Arquitetura Supabase & Sincronização Offline:** [docs/ARQUITETURA_SUPABASE.md](./docs/ARQUITETURA_SUPABASE.md)
 - **Migração Controlada Local → Supabase:** [docs/MIGRACAO_DADOS_SUPABASE.md](./docs/MIGRACAO_DADOS_SUPABASE.md)
 - **Segurança e Políticas RLS:** [docs/SEGURANCA_RLS.md](./docs/SEGURANCA_RLS.md)
-- **Status Completo da Integração:** [docs/STATUS_INTEGRACAO_COMPLETA.md](./docs/STATUS_INTEGRACAO_COMPLETA.md)
 - **Decisões Arquiteturais (ADRs):** [docs/adr/](./docs/adr)
-- **Migrações PostgreSQL:** [supabase/migrations/](./supabase/migrations)
-- **Android Companion:** [android-companion/README.md](./android-companion/README.md)
-- **Backend Próprio (Transição):** [backend/README.md](./backend/README.md)
+- **Android Companion (Captura Contínua e Build APK):** [android-companion/README.md](./android-companion/README.md)
+- **Backend Próprio (Legado / Opcional):** [backend/README.md](./backend/README.md)
 
 ---
 
-## 3. Estrutura de Camadas
+## 4. Estrutura do Projeto
 
 ```text
-├── index.html, style.css, manifest.json, sw.js (cache v4)
+├── index.html, style.css, manifest.json, sw.js (cache v6)
 ├── assets/
-│   ├── tailwind.css                 # Bundle local compilado (offline)
+│   ├── tailwind.css                 # CSS local compilado (100% offline)
 │   ├── icons.js                     # Ícones SVG locais (sem CDN)
-│   └── icon.svg
+│   ├── icon.svg                     # Marca vetorial oficial
+│   ├── icons/                       # Ícones PNG oficiais (192/512 any, maskable e apple-touch)
+│   ├── screenshots/                 # Capturas mobile/desktop para instalação rica no Chrome
+│   └── vendor/supabase.min.js       # SDK @supabase/supabase-js empacotado localmente
 ├── storage.js, auth.js, expenses.js, calculator.js, analytics.js, dashboard.js, app.js
 ├── src/
-│   ├── domain/                      # Regras puras (money, entities, financial-engine, fuel, maintenance, cashflow, goals, reports, maps, assistant)
-│   ├── infrastructure/              # storage-v3, platform-adapters, sync-client
+│   ├── domain/                      # money, entities, financial-engine, fuel, maintenance, cashflow, goals, reports, maps, assistant
+│   ├── infrastructure/              # storage-v3, pwa-install, screen-share-capture, supabase-*, offline-sync, platform-adapters, sync-client
 │   ├── application/                 # platform-service (casos de uso atômicos)
 │   └── presentation/                # platform-ui (integração com DOM)
-├── backend/                         # Servidor HTTP opcional Node.js (server.js, store.js)
-├── android-companion/               # App Android Kotlin (MediaProjection + ML Kit OCR)
-├── docs/                            # Especificações, ADRs e status de integração
-└── tests/                           # Testes Node (unitário, integração, contrato, backend) e E2E Chrome
+├── supabase/migrations/             # 3 migrações PostgreSQL versionadas (14 tabelas + RLS + triggers)
+├── android-companion/               # App Android Kotlin v1.0.0 (MediaProjection + ML Kit OCR local)
+├── backend/                         # Backend HTTP Node.js opcional (legado/transição)
+├── docs/                            # Auditorias, ADRs, guias e STATUS_FINAL_PRODUTO.md
+└── tests/                           # Suítes Node (unitário, auditoria, RLS, PWA, backend) e E2E Chrome
 ```
 
 ---
 
-## 4. Como Executar Localmente e Rodar os Testes
+## 5. Como Executar Localmente e Rodar Todos os Testes
 
-O PWA não exige build em runtime nem dependências npm obrigatórias:
-
-1. Clone o repositório e sirva os arquivos via HTTP local:
-   ```bash
-   git clone https://github.com/doc-akylis/compensa-rodar.git
+1. **Servir o PWA localmente (zero dependências npm obrigatórias):**
+   ```powershell
    python -m http.server 4173
    ```
-2. Execute a suíte completa de testes Node (requer Node.js 18+):
-   ```bash
+   Abra `http://127.0.0.1:4173/` no Chrome.
+
+2. **Executar todas as suítes automatizadas Node (Node.js 18+):**
+   ```powershell
    node --test tests/*.test.js
    ```
-3. Execute o E2E em navegador real (requer Python 3 + Playwright + Chrome):
-   ```bash
+
+3. **Executar validação E2E em navegador real Chrome (Python 3 + Playwright + Chrome):**
+   ```powershell
    python -B tests/e2e_browser.py
    ```
-4. (Opcional) Execute o backend local de sincronização:
-   ```bash
-   node backend/server.js
+
+4. **Compilar e testar o Android Companion (JDK 17 + Android SDK API 35):**
+   ```powershell
+   cd android-companion
+   .\gradlew.bat testDebugUnitTest assembleDebug --no-daemon
    ```
-5. (Opcional) Execute os testes e build do Android Companion:
-   ```bash
-   cd android-companion && ./gradlew testDebugUnitTest assembleDebug
+
+5. **(Opcional) Executar o backend próprio legado localmente:**
+   ```powershell
+   node backend/server.js
    ```
 
 ---
 
-## 5. Ficha Técnica para Registro no INPI (e-Software)
+## 6. Ficha Técnica para Registro no INPI (e-Software)
 
 | Campo | Informação |
 | :--- | :--- |
 | **Título do Programa** | `Compensa Rodar? — Plataforma de Gestão Financeira para Motoristas` |
-| **Linguagens de Programação** | `HTML5`, `CSS3`, `JavaScript`, `Kotlin` |
+| **Linguagens de Programação** | `HTML5`, `CSS3`, `JavaScript`, `Kotlin`, `SQL` |
 | **Tipo de Programa** | `AP-01 — Aplicativo / Software de Gestão Financeira e Calculadora Mobile` |
 | **Campo de Aplicação** | `AD-01 / TR-01 — Administração Financeira / Transporte de Passageiros` |
 | **Autores (Nome Completo)** | `[Nome Completo do(a) Aluno(a) 1]` |

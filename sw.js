@@ -1,9 +1,9 @@
 /* ==========================================================================
-   SW.JS — SERVICE WORKER OFFLINE v5 (NETWORK-FIRST COM CACHE SELETIVO)
+   SW.JS — SERVICE WORKER OFFLINE v6 (NETWORK-FIRST COM PROTEÇÃO DE PRIVACIDADE)
    ========================================================================== */
 
 const CACHE_PREFIX = 'compensa-rodar-cache-';
-const NOME_CACHE = 'compensa-rodar-cache-v5';
+const NOME_CACHE = 'compensa-rodar-cache-v6';
 
 const ARQUIVOS_ESSENCIAIS = [
   './',
@@ -34,15 +34,58 @@ const ARQUIVOS_ESSENCIAIS = [
   './src/infrastructure/supabase-migration.js',
   './src/infrastructure/platform-adapters.js',
   './src/infrastructure/sync-client.js',
+  './src/infrastructure/pwa-install.js',
+  './src/infrastructure/screen-share-capture.js',
   './src/application/platform-service.js',
   './dashboard.js',
   './src/presentation/platform-ui.js',
   './app.js',
   './manifest.json',
-  './assets/icon.svg'
+  './assets/icon.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-192.png',
+  './assets/icons/icon-maskable-512.png',
+  './assets/icons/apple-touch-icon.png'
 ];
 
 const ARQUIVOS_OPCIONAIS = [];
+
+/**
+ * Identifica rotas privadas de autenticação/sincronização que JAMAIS podem ser
+ * armazenadas em cache compartilhado do Service Worker.
+ * @param {URL} urlRequisicao
+ * @param {Request} request
+ * @returns {boolean}
+ */
+function ehRequisicaoPrivadaOuApi(urlRequisicao, request) {
+  const path = String((urlRequisicao && urlRequisicao.pathname) || '').toLowerCase();
+  if (
+    path.includes('/api/') ||
+    path.includes('/auth/') ||
+    path.includes('/rest/v1/') ||
+    path.includes('/storage/v1/') ||
+    path.includes('/realtime/')
+  ) {
+    return true;
+  }
+  if (request && request.headers && typeof request.headers.get === 'function') {
+    if (request.headers.get('authorization') || request.headers.get('apikey')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function respostaPermiteCache(resposta) {
+  if (!resposta || !resposta.ok || resposta.status !== 200) return false;
+  if (resposta.type && resposta.type !== 'basic') return false;
+  if (resposta.headers && typeof resposta.headers.get === 'function') {
+    const cc = String(resposta.headers.get('cache-control') || '').toLowerCase();
+    if (cc.includes('no-store') || cc.includes('private')) return false;
+  }
+  return true;
+}
 
 /**
  * Busca e armazena um recurso individual somente se a resposta HTTP for válida (200 OK).
@@ -78,7 +121,7 @@ self.addEventListener('install', (evento) => {
   );
 });
 
-/* 2. Ativação: remove SOMENTE caches antigos pertencentes ao Compensa Rodar? */
+/* 2. Ativação: remove SOMENTE caches antigos pertencentes ao Compensa Rodar? (nunca toca no localStorage) */
 self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     caches
@@ -94,22 +137,18 @@ self.addEventListener('activate', (evento) => {
   );
 });
 
-/* 3. Interceptação de requisições (mesma origem, GET, Network-First) */
+/* 3. Interceptação de requisições (mesma origem, GET, Network-First, sem cachear auth/sync privados) */
 self.addEventListener('fetch', (evento) => {
   if (evento.request.method !== 'GET') return;
 
   const urlRequisicao = new URL(evento.request.url);
   if (urlRequisicao.origin !== self.location.origin) return;
+  if (ehRequisicaoPrivadaOuApi(urlRequisicao, evento.request)) return;
 
   evento.respondWith(
     fetch(evento.request)
       .then((respostaDaRede) => {
-        if (
-          respostaDaRede &&
-          respostaDaRede.ok &&
-          respostaDaRede.status === 200 &&
-          (respostaDaRede.type === 'basic' || !respostaDaRede.type)
-        ) {
+        if (respostaPermiteCache(respostaDaRede)) {
           const copia = respostaDaRede.clone();
           caches.open(NOME_CACHE).then((cache) => cache.put(evento.request, copia));
         }

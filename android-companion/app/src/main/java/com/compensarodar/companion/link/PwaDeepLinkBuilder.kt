@@ -53,6 +53,7 @@ object PwaDeepLinkBuilder {
         offer.tripDistanceKm?.let { parts.add("\"kmViagem\":${formatNum(it)}") }
         offer.pickupTimeMin?.let { parts.add("\"tempoEmbarqueMin\":$it") }
         offer.tripTimeMin?.let { parts.add("\"tempoViagemMin\":$it") }
+        parts.add("\"capturadoEmMs\":${offer.capturedAtMs}")
 
         if (offer.pendingFields.isNotEmpty()) {
             val mapped = offer.pendingFields.map { field ->

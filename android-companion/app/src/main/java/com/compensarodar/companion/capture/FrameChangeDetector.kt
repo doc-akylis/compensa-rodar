@@ -5,17 +5,25 @@ import kotlin.math.abs
 
 /**
  * Compara rapidamente frames reduzidos (grade 16x16 de luminância em memória)
- * para evitar executar OCR repetidamente quando a tela não mudou.
+ * para evitar executar OCR repetidamente quando a tela não mudou e identificar
+ * frames completamente pretos (típicos de telas protegidas por FLAG_SECURE).
  */
 class FrameChangeDetector(
-    private val meanDiffThreshold: Double = 7.5
+    private val meanDiffThreshold: Double = 7.5,
+    private val protectedBlackMaxLuma: Int = 3
 ) {
     private var previousSignature: IntArray? = null
 
     fun hasRelevantChange(bitmap: Bitmap): Boolean {
-        val current = computeLumaSignature(bitmap)
+        return hasRelevantChange(computeLumaSignature(bitmap))
+    }
+
+    /**
+     * Versão pura testável em JVM sobre assinatura de luminância (0..255).
+     */
+    fun hasRelevantChange(current: IntArray): Boolean {
         val prev = previousSignature
-        previousSignature = current
+        previousSignature = current.copyOf()
 
         if (prev == null || prev.size != current.size) {
             return true
@@ -29,11 +37,20 @@ class FrameChangeDetector(
         return meanDiff >= meanDiffThreshold
     }
 
-    fun reset() {
-        previousSignature = null
+    /**
+     * Detecta quadro completamente preto/vazio (comum quando o app alvo aplica FLAG_SECURE).
+     */
+    fun isLikelyProtectedBlackFrame(signature: IntArray): Boolean {
+        if (signature.isEmpty()) return true
+        for (luma in signature) {
+            if (luma > protectedBlackMaxLuma) {
+                return false
+            }
+        }
+        return true
     }
 
-    private fun computeLumaSignature(bitmap: Bitmap): IntArray {
+    fun computeLumaSignature(bitmap: Bitmap): IntArray {
         val gridSize = 16
         val signature = IntArray(gridSize * gridSize)
         val stepX = maxOf(1, bitmap.width / gridSize)
@@ -52,5 +69,9 @@ class FrameChangeDetector(
             }
         }
         return signature
+    }
+
+    fun reset() {
+        previousSignature = null
     }
 }

@@ -18,15 +18,15 @@ function calcularRateioCustosFixos(
   const despesas = Array.isArray(despesasEntrada)
     ? despesasEntrada
     : typeof carregarDespesasFixas === 'function'
-    ? carregarDespesasFixas()
-    : [];
+      ? carregarDespesasFixas()
+      : [];
 
   const rateio =
     configRateioEntrada && typeof configRateioEntrada === 'object'
       ? configRateioEntrada
       : typeof carregarConfigRateio === 'function'
-      ? carregarConfigRateio()
-      : {
+        ? carregarConfigRateio()
+        : {
           modelo: 'diario',
           diasTrabalhadosMes: 25,
           kmMensalEstimado: 5000,
@@ -37,8 +37,8 @@ function calcularRateioCustosFixos(
     configVeiculoEntrada && typeof configVeiculoEntrada === 'object'
       ? configVeiculoEntrada
       : typeof carregarConfigVeiculo === 'function'
-      ? carregarConfigVeiculo()
-      : { metaKmDiaria: 200 };
+        ? carregarConfigVeiculo()
+        : { metaKmDiaria: 200 };
 
   const totalMensalCentavos = despesas.reduce((acc, d) => {
     const val = Number(d && d.valorMensal);

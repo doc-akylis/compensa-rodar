@@ -150,4 +150,79 @@ describe('Backend Opcional e SyncClient — Autenticação, Isolamento, Idempot�
       server.close();
     }
   });
+
+  it('3. Validação estrita de entrada, headers no-store, proteção de concorrência em disco e rate limit', async () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'compensa-backend-'));
+    const dbPath = path.join(tmpDir, 'db.json');
+
+    const { server, store } = criarServidorBackend({
+      segredo: 'segredo-teste-automatizado-32bytes-minimo',
+      origemCors: 'http://127.0.0.1',
+      arquivoDbPath: dbPath,
+      maxTentativasAuthPorMinuto: 4
+    });
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    try {
+      // E-mail malformado e senha gigante rejeitados com 400
+      const badEmail = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome: 'Teste', email: '@', senha: 'Password123' })
+      });
+      assert.equal(badEmail.status, 400);
+      assert.equal(badEmail.headers.get('cache-control'), 'no-store');
+      assert.equal(badEmail.headers.get('x-frame-options'), 'DENY');
+
+      const hugePass = await fetch(`${baseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome: 'Teste', email: 'valido@teste.com', senha: 'a'.repeat(200) })
+      });
+      assert.equal(hugePass.status, 400);
+
+      // Escritas concorrentes em disco não colidem no arquivo temporário
+      const [r1, r2] = await Promise.all([
+        fetch(`${baseUrl}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome: 'Conc 1', email: 'c1@teste.com', senha: 'Password123!' })
+        }),
+        fetch(`${baseUrl}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nome: 'Conc 2', email: 'c2@teste.com', senha: 'Password123!' })
+        })
+      ]);
+      assert.equal(r1.status, 201);
+      assert.equal(r2.status, 201);
+      assert.equal(fs.existsSync(dbPath), true);
+      assert.equal(Object.keys(store.state.usuarios).length, 2);
+
+      // 5ª tentativa na mesma janela de 1 min dispara rate limit (429)
+      const limited = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'naoexiste@teste.com', senha: 'Password123!' })
+      });
+      assert.equal(limited.status, 429);
+
+      // Payload inválido em /api/sync é rejeitado (400)
+      const j1 = await r1.json();
+      const badSync = await fetch(`${baseUrl}/api/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${j1.token}` },
+        body: JSON.stringify({ mutationId: 'm_bad', dados: ['invalido'] })
+      });
+      assert.equal(badSync.status, 400);
+    } finally {
+      server.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

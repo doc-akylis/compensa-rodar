@@ -195,8 +195,8 @@ function calcularViabilidadeCorrida(oferta, config, opcoes = {}) {
     o.tempoViagemMin !== undefined
       ? o.tempoViagemMin
       : o.tempoEmbarqueMin === undefined
-      ? o.tempoMin
-      : 0;
+        ? o.tempoMin
+        : 0;
   const rawTempoAdicional = o.tempoAdicionalMin;
 
   const pValor = lerNumeroEstrito(rawValor);
@@ -1082,33 +1082,33 @@ function renderizarResultadoSimulador(r) {
     badge.textContent = `${r.plataforma} • Excelente`;
     badge.className =
       'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white';
-    titulo.textContent = 'COMPENSA RODAR!';
-    subtitulo.textContent = 'Atingiu suas metas mínimas de R$/km e R$/hora com lucro líquido.';
+    titulo.textContent = 'COMPENSA';
+    subtitulo.textContent = 'Acima das suas metas de ganho por km e por hora.';
   } else if (r.veredito === 'razoavel') {
     banner.style.backgroundColor = '#D97706';
     banner.style.color = '#FFFFFF';
-    badge.textContent = `${r.plataforma} • Atenção`;
+    badge.textContent = `${r.plataforma} • Razoável`;
     badge.className =
       'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white';
-    titulo.textContent = 'CORRIDA RAZOÁVEL';
+    titulo.textContent = 'ATENÇÃO';
     if (!r.atingiuMetaKm && r.atingiuMetaHora) {
       subtitulo.textContent = 'Bom ganho por hora, mas o R$/km ficou abaixo da meta.';
     } else if (r.atingiuMetaKm && !r.atingiuMetaHora) {
       subtitulo.textContent = 'Bom R$/km, mas o tempo reduz seu ganho por hora.';
     } else {
-      subtitulo.textContent = 'Lucro positivo e próximo das metas mínimas configuradas.';
+      subtitulo.textContent = 'Lucro positivo, mas próximo do limite das suas metas.';
     }
   } else if (r.veredito === 'nao-compensa') {
     banner.style.backgroundColor = '#DC2626';
     banner.style.color = '#FFFFFF';
-    badge.textContent = `${r.plataforma} • Alerta`;
+    badge.textContent = `${r.plataforma} • Recusar`;
     badge.className =
       'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white';
-    titulo.textContent = 'NÃO COMPENSA!';
+    titulo.textContent = 'NÃO COMPENSA';
     subtitulo.textContent =
       r.lucroLiquido <= 0
-        ? 'Prejuízo estimado: os custos superam a receita considerada.'
-        : 'Ficou abaixo das suas metas mínimas de R$/km e R$/hora.';
+        ? 'Prejuízo estimado: os custos superam o valor da corrida.'
+        : 'Ficou abaixo das suas metas de ganho por km e por hora.';
   } else if (r.veredito === 'invalido') {
     banner.style.backgroundColor = '#7F1D1D';
     banner.style.color = '#FFFFFF';
@@ -1116,7 +1116,7 @@ function renderizarResultadoSimulador(r) {
     badge.className =
       'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 text-white';
     titulo.textContent = 'VERIFIQUE OS DADOS';
-    subtitulo.textContent = 'Corrija os campos destacados antes de salvar ou decidir.';
+    subtitulo.textContent = 'Corrija os campos destacados antes de decidir.';
   } else {
     banner.style.backgroundColor = '#0A2623';
     banner.style.color = '#FFFFFF';
@@ -1124,7 +1124,21 @@ function renderizarResultadoSimulador(r) {
     badge.className =
       'inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#3CE393]/20 text-[#3CE393]';
     titulo.textContent = 'AGUARDANDO OFERTA';
-    subtitulo.textContent = 'Informe valor, distâncias e tempo para ver o veredito.';
+    subtitulo.textContent = 'Digite valor, distância e tempo para ver se compensa.';
+  }
+}
+
+/**
+ * Ação explícita do botão "Calcular": atualiza a simulação e centraliza o resultado na tela.
+ */
+function calcularEScrollVeredito() {
+  atualizarSimulacao();
+  const banner = document.getElementById('banner-veredito');
+  if (banner && typeof banner.scrollIntoView === 'function') {
+    banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  if (ultimaSimulacao && ultimaSimulacao.veredito === 'aguardando' && typeof mostrarSnackBar === 'function') {
+    mostrarSnackBar('Informe valor, distância e tempo para calcular a oferta.');
   }
 }
 
@@ -1190,7 +1204,7 @@ function registrarDecisaoCorrida(status) {
   if (typeof registrarOfertaCasoUso === 'function') {
     const origemOferta =
       document.getElementById('banner-oferta-ocr') &&
-      !document.getElementById('banner-oferta-ocr').classList.contains('hidden')
+        !document.getElementById('banner-oferta-ocr').classList.contains('hidden')
         ? 'ocr_android'
         : 'manual';
     registrarOfertaCasoUso({
@@ -1404,8 +1418,8 @@ function interpretarParametrosOfertaURL(searchString) {
     brutoObj.kmViagem !== undefined
       ? brutoObj.kmViagem
       : brutoObj.distancia !== undefined
-      ? brutoObj.distancia
-      : brutoObj.distanciaTotal;
+        ? brutoObj.distancia
+        : brutoObj.distanciaTotal;
   const pKmViag = parseOpcional(rawKmViag, 'Distância da viagem', 10000);
 
   const pTmpEmb = parseOpcional(
@@ -1417,10 +1431,10 @@ function interpretarParametrosOfertaURL(searchString) {
     brutoObj.tempoViagemMin !== undefined
       ? brutoObj.tempoViagemMin
       : brutoObj.tempoViagem !== undefined
-      ? brutoObj.tempoViagem
-      : brutoObj.tempo !== undefined
-      ? brutoObj.tempo
-      : brutoObj.tempoTotalMin;
+        ? brutoObj.tempoViagem
+        : brutoObj.tempo !== undefined
+          ? brutoObj.tempo
+          : brutoObj.tempoTotalMin;
   const pTmpViag = parseOpcional(rawTmpViag, 'Tempo da viagem', 10000);
 
   const valorValido = pValor.ok && pValor.valor !== null && pValor.valor > 0;
@@ -1446,8 +1460,8 @@ function interpretarParametrosOfertaURL(searchString) {
 
   const pendencias = Array.isArray(brutoObj.pendencias)
     ? brutoObj.pendencias
-        .map((x) => String(x || '').trim().toLowerCase())
-        .filter((x) => PENDENCIAS_OFERTA_SUPORTADAS.includes(x))
+      .map((x) => String(x || '').trim().toLowerCase())
+      .filter((x) => PENDENCIAS_OFERTA_SUPORTADAS.includes(x))
     : [];
 
   if (pKmEmb.valor === null && pKmViag.valor === null && !pendencias.includes('distancia')) {
@@ -1459,9 +1473,9 @@ function interpretarParametrosOfertaURL(searchString) {
 
   const observacoes = Array.isArray(brutoObj.observacoes)
     ? brutoObj.observacoes
-        .map((x) => String(x || '').trim().slice(0, 60))
-        .filter(Boolean)
-        .slice(0, 3)
+      .map((x) => String(x || '').trim().slice(0, 60))
+      .filter(Boolean)
+      .slice(0, 3)
     : [];
 
   return {

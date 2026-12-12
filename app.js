@@ -663,6 +663,18 @@ document.addEventListener('DOMContentLoaded', () => {
       if (typeof renderizarEstadoSupabaseUI === 'function') renderizarEstadoSupabaseUI();
     });
   }
+  if (typeof registrarOuvinteInstalacaoPWA === 'function' && typeof renderizarEstadoInstalacaoPWAUI === 'function') {
+    registrarOuvinteInstalacaoPWA(renderizarEstadoInstalacaoPWAUI);
+  }
+  if (typeof inicializarInstalacaoPWA === 'function') {
+    inicializarInstalacaoPWA();
+  }
+  if (typeof registrarOuvinteCapturaTelaPWA === 'function' && typeof renderizarEstadoCapturaTelaUI === 'function') {
+    registrarOuvinteCapturaTelaPWA(renderizarEstadoCapturaTelaUI);
+  }
+  if (typeof renderizarEstadoCapturaTelaUI === 'function') {
+    renderizarEstadoCapturaTelaUI();
+  }
 
   const inputCsv = document.getElementById('input-importar-csv');
   if (inputCsv && typeof importarCSVCorridasUI === 'function') {

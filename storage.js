@@ -465,8 +465,8 @@ function normalizarConfigVeiculo(raw, deLegado = false) {
     reservaPneusKm: temPneusExplicito
       ? Math.max(0, Number(raw.reservaPneusKm))
       : deLegado || (!raw.versaoSchema && raw.reservaManutencaoKm !== undefined)
-      ? 0
-      : base.reservaPneusKm,
+        ? 0
+        : base.reservaPneusKm,
     depreciacaoKm:
       Number.isFinite(Number(raw.depreciacaoKm)) && Number(raw.depreciacaoKm) >= 0
         ? Number(raw.depreciacaoKm)
@@ -675,14 +675,14 @@ function migrarRegistroCorridaLegado(registro) {
     registro.liquidoKm !== undefined
       ? Number(registro.liquidoKm) || 0
       : distanciaTotal > 0
-      ? Number((lucroLiquido / distanciaTotal).toFixed(2))
-      : 0;
+        ? Number((lucroLiquido / distanciaTotal).toFixed(2))
+        : 0;
   const ganhoHora =
     registro.ganhoHora !== undefined
       ? Number(registro.ganhoHora) || 0
       : tempoMin > 0
-      ? Number(((lucroLiquido / tempoMin) * 60).toFixed(2))
-      : 0;
+        ? Number(((lucroLiquido / tempoMin) * 60).toFixed(2))
+        : 0;
 
   let status = STATUS_CORRIDA.ACEITA;
   let pendenteConfirmacao = true;
@@ -822,9 +822,9 @@ function executarMigracoesUsuario(userIdExplicito) {
   let rateioNormalizado = rateioRes.encontrado
     ? normalizarConfigRateio(rateioRes.dados)
     : normalizarConfigRateio({
-        ...CONFIG_RATEIO_PADRAO,
-        diasTrabalhadosMes: diasLegados
-      });
+      ...CONFIG_RATEIO_PADRAO,
+      diasTrabalhadosMes: diasLegados
+    });
 
   if (!rateioRes.encontrado && diasRes.encontrado) {
     rateioNormalizado.diasTrabalhadosMes = diasLegados;
@@ -1339,11 +1339,11 @@ function validarBackup(conteudo) {
 
   const temSecaoReconhecida = Boolean(
     bruto.configVeiculo ||
-      bruto.config_veiculo ||
-      bruto.corridas ||
-      bruto.historico ||
-      bruto.despesasFixas ||
-      bruto.despesas
+    bruto.config_veiculo ||
+    bruto.corridas ||
+    bruto.historico ||
+    bruto.despesasFixas ||
+    bruto.despesas
   );
 
   if (!temSecaoReconhecida) {
@@ -1411,21 +1411,21 @@ function validarBackup(conteudo) {
   const corridasBrutas = Array.isArray(bruto.corridas)
     ? bruto.corridas
     : Array.isArray(bruto.historico)
-    ? bruto.historico
-    : [];
+      ? bruto.historico
+      : [];
   const despesasBrutas = Array.isArray(bruto.despesasFixas)
     ? bruto.despesasFixas
     : Array.isArray(bruto.despesas)
-    ? bruto.despesas
-    : [];
+      ? bruto.despesas
+      : [];
 
   const configVeiculo = normalizarConfigVeiculo(configVeiculoBruta, versaoOrigem < 2);
   const configPlataformas = normalizarConfigPlataformas(bruto.configPlataformas || null);
   const configRateio = normalizarConfigRateio(
     bruto.configRateio ||
-      (bruto.diasTrabalhados !== undefined
-        ? { ...CONFIG_RATEIO_PADRAO, diasTrabalhadosMes: bruto.diasTrabalhados }
-        : null)
+    (bruto.diasTrabalhados !== undefined
+      ? { ...CONFIG_RATEIO_PADRAO, diasTrabalhadosMes: bruto.diasTrabalhados }
+      : null)
   );
   const despesasFixas = normalizarDespesasFixas(despesasBrutas);
   const corridas = corridasBrutas.map((c) => migrarRegistroCorridaLegado(c)).filter(Boolean);
@@ -1439,9 +1439,9 @@ function validarBackup(conteudo) {
   const perfilOrigem =
     obj.perfil && typeof obj.perfil === 'object'
       ? {
-          nome: typeof obj.perfil.nome === 'string' ? obj.perfil.nome : '',
-          email: typeof obj.perfil.email === 'string' ? obj.perfil.email : ''
-        }
+        nome: typeof obj.perfil.nome === 'string' ? obj.perfil.nome : '',
+        email: typeof obj.perfil.email === 'string' ? obj.perfil.email : ''
+      }
       : null;
 
   try {

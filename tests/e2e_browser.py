@@ -97,12 +97,15 @@ def run_e2e():
             )
             assert modais_ok, "Modais sem role=dialog / aria-modal=true"
 
-            # 2. Cadastro de perfil local
+            # 2. Cadastro de perfil local (campos opcionais recolhidos por padrão)
             page.fill("#RegistroNome", "Motorista Auditor")
             page.fill("#RegistroEmail", "auditor@teste.com")
+            page.click('#form-registro details summary')
             page.fill("#RegistroBio", "Macapá • Uber e 99")
             page.click('#form-registro button[type="submit"]')
             page.wait_for_selector("#app-logado:not(.hidden)")
+            # Em modo local padrão, o badge de sync não polui o cabeçalho
+            assert page.locator("#badge-status-sync").is_hidden()
 
             # Layout desktop também sem overflow
             page.set_viewport_size({"width": 1280, "height": 800})
@@ -120,8 +123,9 @@ def run_e2e():
             assert page.locator("#sim-erros").is_visible(), "Entrada negativa deveria exibir #sim-erros"
             assert page.locator("#btn-aceitar-corrida").is_disabled()
 
-            # Troca para 99 e configura valor bruto com 20% + R$ 1,00 fixa
+            # Troca para 99 e abre seção expansível de Taxa + Deslocamento extra
             page.click('[data-plataforma="99"]')
+            page.click('#sim-sec-opcoes summary')
             page.click("text=Configurar taxa")
             page.click("#btn-modo-bruto")
             page.fill("#plat-taxa-percentual", "20")
@@ -132,10 +136,13 @@ def run_e2e():
             page.fill("#sim-km-viagem", "8")
             page.fill("#sim-tempo-embarque", "5")
             page.fill("#sim-tempo-viagem", "25")
+            page.click("#btn-calcular-oferta")
             page.click("#sim-adicionais-label")
             page.fill("#sim-km-adicional", "0")
             page.fill("#sim-tempo-adicional", "0")
 
+            # Abre o Raio-X expansível para conferir os valores detalhados
+            page.click('#sim-sec-raiox summary')
             assert norm(page.locator("#rx-informado").inner_text()) == "R$ 50,00"
             assert norm(page.locator("#rx-taxa").inner_text()) == "- R$ 11,00"
             assert norm(page.locator("#rx-bruto").inner_text()) == "R$ 39,00"
@@ -149,6 +156,7 @@ def run_e2e():
             # 4. Ciclo de vida: recusar, aceitar 2, concluir 1, cancelar 1 e recarregar
             page.click("#btn-recusar-corrida")
             page.click("#nav-historico")
+            page.click("#dash-sec-detalhes summary")
             assert page.locator("#dash-qtd-recusadas").inner_text().strip() == "1"
             assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 0,00"
 
@@ -178,6 +186,9 @@ def run_e2e():
 
             assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "1"
             assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
+            assert "/h" in norm(page.locator("#dash-hero-ganho-hora").inner_text())
+            assert "/km" in norm(page.locator("#dash-hero-ganho-km").inner_text())
+            page.click("#dash-hero-composicao summary")
             assert page.locator("#dash-taxas-linha").is_visible()
             assert norm(page.locator("#dash-taxas-realizadas").inner_text()) == "R$ 2,00"
             assert norm(page.locator("#dash-faturamento-apos-taxas").inner_text()) == "R$ 33,00"
@@ -192,7 +203,8 @@ def run_e2e():
             ), "Overflow horizontal detectado no Dashboard desktop"
             page.set_viewport_size({"width": 390, "height": 844})
 
-            # Valida gráficos SVG nativos, produtividade e plataformas na Etapa 2
+            # Expande gráficos SVG nativos e valida produtividade/plataformas
+            page.click("#dash-sec-graficos summary")
             for graf_id in [
                 "#grafico-faturamento",
                 "#grafico-lucro",
@@ -230,7 +242,8 @@ def run_e2e():
             assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
             page.click('[data-filtro-periodo="hoje"]')
 
-            # Metas financeiras configuráveis + persistência após recarga
+            # Metas financeiras configuráveis (expansível) + persistência após recarga
+            page.click("#dash-sec-metas summary")
             page.click('[onclick="alternarPainelMetas()"]')
             assert page.locator("#form-metas-financeiras").is_visible()
             page.fill("#MetaFaturamentoValor", "350,00")
@@ -242,6 +255,7 @@ def run_e2e():
 
             page.reload(wait_until="networkidle")
             page.click("#nav-historico")
+            page.click("#dash-sec-metas summary")
             metas_txt_reload = norm(page.locator("#dash-metas-conteudo").inner_text())
             assert "350,00" in metas_txt_reload and "desativada" in metas_txt_reload.lower()
 
@@ -252,14 +266,17 @@ def run_e2e():
             page.fill("#CancelarMotivo", "Passageiro não apareceu")
             page.click('#form-cancelar-corrida button[type="submit"]')
 
+            page.click("#dash-sec-detalhes summary")
             assert page.locator("#dash-qtd-canceladas").inner_text().strip() == "1"
             assert norm(page.locator("#dash-custos-cancelamento").inner_text()) == "R$ 4,50"
             # 2 decisões aceitas (1 concluída + 1 cancelada) de 3 totais (1 recusada) = 67%
+            page.click("#dash-hero-composicao summary")
             assert page.locator("#dash-taxa-aceitacao").inner_text().strip() == "67%"
 
             # Recarrega e valida persistência
             page.reload(wait_until="networkidle")
             page.click("#nav-historico")
+            page.click("#dash-sec-detalhes summary")
             assert page.locator("#dash-qtd-concluidas").inner_text().strip() == "1"
             assert page.locator("#dash-qtd-canceladas").inner_text().strip() == "1"
             assert page.locator("#dash-qtd-recusadas").inner_text().strip() == "1"
@@ -296,6 +313,7 @@ def run_e2e():
                 page.click("#nav-veiculo")
                 assert "Modelo por Hora" in page.locator("#config-custo-fixo-sincronizado").inner_text()
                 page.click("#nav-historico")
+                page.click("#dash-hero-composicao summary")
                 assert "hora" in page.locator("#dash-rateio-contexto").inner_text().lower()
                 page.click("#nav-custos")
                 page.click('[data-modelo-rateio="diario"]')
@@ -339,7 +357,7 @@ def run_e2e():
                 }"""
             )
             assert sw_info["scriptURL"].endswith("sw.js"), f"SW inesperado: {sw_info}"
-            assert "compensa-rodar-cache-v5" in sw_info["caches"], f"Cache v5 ausente: {sw_info}"
+            assert "compensa-rodar-cache-v6" in sw_info["caches"], f"Cache v6 ausente: {sw_info}"
 
             # Simula offline real no contexto e recarrega a aplicação
             context.set_offline(True)
@@ -360,6 +378,7 @@ def run_e2e():
             assert not page.locator("#btn-aceitar-corrida").is_disabled()
             page.click("#nav-historico")
             assert norm(page.locator("#dash-faturamento-bruto").inner_text()) == "R$ 35,00"
+            page.click("#dash-sec-graficos summary")
             assert page.locator('#grafico-faturamento svg[role="img"]').count() == 1
             context.set_offline(False)
 
@@ -459,9 +478,14 @@ def run_e2e():
             assert "Centro" in page.locator("#assistente-resposta-box").inner_text()
 
             page.click("#nav-perfil")
+            assert page.locator("#pwa-install-badge").is_visible()
+            assert "KB" in page.locator("#perfil-uso-storage").inner_text()
+            # Configurações avançadas ficam recolhidas por padrão (interface simplificada)
+            assert page.locator("#sec-config-avancadas").get_attribute("open") is None
+            page.click("#sec-config-avancadas summary")
             assert "BLOQUEADO" in page.locator("#config-plataformas-integracao").inner_text()
             assert "local offline" in page.locator("#config-sync-status").inner_text().lower()
-            assert page.locator("#badge-status-sync").inner_text().strip() == "Local/offline"
+            assert page.locator("#badge-status-sync").is_hidden()
             assert page.locator("#supabase-estado-badge").inner_text().strip() == "Local/offline"
             # Garante que chave service_role é rejeitada na UI
             page.fill("#ConfigSupabaseUrl", "https://exemplo.supabase.co")
@@ -470,11 +494,20 @@ def run_e2e():
             assert page.locator("#supabase-estado-badge").inner_text().strip() == "Local/offline"
             assert page.evaluate("window.supabase && typeof window.supabase.createClient === 'function'")
 
+            # Testa leitor de texto local no painel experimental do Simulador
+            page.click("#nav-simulador")
+            page.click("#sim-sec-captura-pwa summary")
+            page.fill("#PwaTextoOfertaColada", "99Pop R$ 31,00 Até você 1,2 km 4 min Viagem 8,8 km 18 min")
+            page.click('button:has-text("Ler texto e preencher simulador")')
+            assert page.locator("#sim-valor").input_value() == "31"
+            assert page.locator("#sim-km-embarque").input_value() == "1,2"
+            assert page.locator("#sim-km-viagem").input_value() == "8,8"
+
             assert len(console_errors) == 0, f"Erros de console encontrados: {console_errors}"
             assert len(page_errors) == 0, f"Exceções não tratadas na página: {page_errors}"
 
             browser.close()
-            print("E2E_BROWSER_OK: todos os fluxos v1-v3 desktop/mobile, modais, abastecimento, manutenção, caixa, mapas, assistente, CSV, backup v3, deep link Android e PWA offline aprovados (0 erros de console).")
+            print("E2E_BROWSER_OK: todos os fluxos v1-v3 simplificados desktop/mobile, modais, abastecimento, manutenção, caixa, mapas, assistente, CSV, backup v3, deep link Android, captura experimental PWA e PWA offline v6 aprovados (0 erros de console).")
     finally:
         httpd.shutdown()
 

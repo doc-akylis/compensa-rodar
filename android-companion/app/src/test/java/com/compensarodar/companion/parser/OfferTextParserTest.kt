@@ -204,4 +204,58 @@ class OfferTextParserTest {
         val zeroFare = OfferTextParser.parse("Uber\nR$ 0,00\n4 km • 10 min")
         assertFalse(zeroFare.isLikelyOffer)
     }
+
+    @Test
+    fun separatesTotalDistanceFromPickupDistanceWithoutDoubleCounting() {
+        val text = """
+            UberX
+            R$ 34,00
+            Até você: 2,0 km (5 min)
+            Distância total: 12,0 km • Tempo total: 25 min
+        """.trimIndent()
+
+        val result = OfferTextParser.parse(text, capturedAtMs = 1_700_000_000_000L)
+        assertTrue(result.isLikelyOffer)
+        assertEquals(2.0, result.pickupDistanceKm!!, 0.001)
+        assertEquals(10.0, result.tripDistanceKm!!, 0.001)
+        assertEquals(12.0, result.totalDistanceKm!!, 0.001)
+        assertEquals(5, result.pickupTimeMin)
+        assertEquals(20, result.tripTimeMin)
+        assertEquals(1_700_000_000_000L, result.capturedAtMs)
+        assertEquals(
+            com.compensarodar.companion.model.FieldConfidence.HIGH,
+            result.fieldConfidence[ReviewField.DISTANCE]
+        )
+    }
+
+    @Test
+    fun respectsSemanticLabelsWhenTripAppearsBeforePickupAndFlagsPickupOnly() {
+        val reversed = """
+            99Pop
+            R$ 27,00
+            Viagem: 9,0 km • 18 min
+            Embarque até você: 1,5 km • 4 min
+        """.trimIndent()
+
+        val revResult = OfferTextParser.parse(reversed)
+        assertEquals(1.5, revResult.pickupDistanceKm!!, 0.001)
+        assertEquals(9.0, revResult.tripDistanceKm!!, 0.001)
+        assertEquals(4, revResult.pickupTimeMin)
+        assertEquals(18, revResult.tripTimeMin)
+
+        // Somente distância/tempo "até você" -> NÃO inventa viagem e marca revisão
+        val pickupOnly = """
+            UberX
+            R$ 19,00
+            Até você: 1,2 km • 4 min
+        """.trimIndent()
+        val onlyResult = OfferTextParser.parse(pickupOnly)
+        assertTrue(onlyResult.isLikelyOffer)
+        assertEquals(1.2, onlyResult.pickupDistanceKm!!, 0.001)
+        assertNull(onlyResult.tripDistanceKm)
+        assertEquals(4, onlyResult.pickupTimeMin)
+        assertNull(onlyResult.tripTimeMin)
+        assertTrue(onlyResult.fieldsNeedingReview.contains(ReviewField.DISTANCE))
+        assertTrue(onlyResult.fieldsNeedingReview.contains(ReviewField.TIME))
+    }
 }

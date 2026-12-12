@@ -218,3 +218,68 @@ input[type="range"].slider-tema::-moz-range-thumb {
   transform: translate(-50%, 0);
   pointer-events: auto;
 }
+
+/* ==========================================================================
+   ACESSIBILIDADE, FOCO VISÍVEL E ACORDEÕES EXPANSÍVEIS (INTERFACE SIMPLIFICADA)
+   ========================================================================== */
+
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
+details.acordeao-card > summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+details.acordeao-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.acordeao-card > summary .acordeao-seta {
+  transition: transform 0.2s ease;
+}
+
+details.acordeao-card[open] > summary .acordeao-seta {
+  transform: rotate(180deg);
+}
+
+.barra-ferramentas-compacta {
+  scrollbar-width: none;
+}
+
+.barra-ferramentas-compacta::-webkit-scrollbar {
+  display: none;
+}
+
+.btn-instalar-pill {
+  background-color: var(--cor-destaque);
+  color: var(--cor-primaria);
+  font-weight: 800;
+  border: 1px solid rgba(60, 227, 147, 0.5);
+  transition: background-color 0.2s ease, transform 0.15s ease;
+}
+
+.btn-instalar-pill:hover {
+  background-color: var(--cor-destaque-escuro);
+}
+
+.btn-instalar-pill:active {
+  transform: scale(0.97);
+}
+
+/* Utilitários complementares garantidos 100% offline */
+.w-9 { width: 2.25rem; }
+.h-9 { height: 2.25rem; }
+.pr-1 { padding-right: 0.25rem; }
+.pt-3\.5 { padding-top: 0.875rem; }
+.pb-3\.5 { padding-bottom: 0.875rem; }
+.text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+.justify-end { justify-content: flex-end; }

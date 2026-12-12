@@ -8,6 +8,9 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 
 const VERSAO_DB_BACKEND = 1;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DUMMY_SALT_HEX = '00112233445566778899aabbccddeeff';
+const DUMMY_HASH_HEX = crypto.scryptSync('compensa-rodar-dummy-timing-guard', DUMMY_SALT_HEX, 64).toString('hex');
 
 class BackendStore {
   constructor(arquivoDbPath = null) {
@@ -49,9 +52,28 @@ class BackendStore {
   _persistir() {
     if (!this.arquivoDbPath) return;
     fs.mkdirSync(path.dirname(this.arquivoDbPath), { recursive: true });
-    const tmp = `${this.arquivoDbPath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.arquivoDbPath);
+    const tmp = `${this.arquivoDbPath}.${process.pid}.${crypto.randomUUID()}.tmp`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
+      fs.renameSync(tmp, this.arquivoDbPath);
+    } catch (erro) {
+      try {
+        if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      } catch (_) {
+        // Melhor esforço na limpeza do arquivo temporário
+      }
+      throw erro;
+    }
+  }
+
+  _limparTokensRevogadosExpirados(agoraMs = Date.now()) {
+    const mapa = this.state.sessoesRevogadas || {};
+    for (const [jti, meta] of Object.entries(mapa)) {
+      const expiraEm = typeof meta === 'object' && meta ? Number(meta.expiraEm || 0) : Number(meta || 0) + 1000 * 60 * 60 * 24;
+      if (expiraEm > 0 && agoraMs > expiraEm) {
+        delete mapa[jti];
+      }
+    }
   }
 
   criarUsuario({ nome, email, senha }) {
@@ -59,8 +81,8 @@ class BackendStore {
     const emailLimpo = String(email || '').trim().toLowerCase();
     const senhaStr = String(senha || '');
 
-    if (!nomeLimpo || !emailLimpo.includes('@') || senhaStr.length < 8) {
-      return { ok: false, status: 400, erro: 'Informe nome, e-mail válido e senha com no mínimo 8 caracteres.' };
+    if (!nomeLimpo || !EMAIL_REGEX.test(emailLimpo) || emailLimpo.length > 160 || senhaStr.length < 8 || senhaStr.length > 128) {
+      return { ok: false, status: 400, erro: 'Informe nome, e-mail válido e senha entre 8 e 128 caracteres.' };
     }
     if (this.state.emailsIndex[emailLimpo]) {
       return { ok: false, status: 409, erro: 'Já existe uma conta cadastrada com este e-mail.' };
@@ -97,11 +119,21 @@ class BackendStore {
 
   autenticarUsuario({ email, senha }) {
     const emailLimpo = String(email || '').trim().toLowerCase();
+    const senhaStr = String(senha || '');
+    if (senhaStr.length > 128) {
+      return { ok: false, status: 401, erro: 'Credenciais inválidas.' };
+    }
+
     const userId = this.state.emailsIndex[emailLimpo];
-    if (!userId) return { ok: false, status: 401, erro: 'Credenciais inválidas.' };
+    if (!userId) {
+      // Executa scrypt em tempo equivalente para evitar enumeração de e-mails por timing
+      const dummyDerivado = crypto.scryptSync(senhaStr || 'invalido', DUMMY_SALT_HEX, 64);
+      crypto.timingSafeEqual(dummyDerivado, Buffer.from(DUMMY_HASH_HEX, 'hex'));
+      return { ok: false, status: 401, erro: 'Credenciais inválidas.' };
+    }
 
     const u = this.state.usuarios[userId];
-    const derivado = crypto.scryptSync(String(senha || ''), u.senhaSalt, 64);
+    const derivado = crypto.scryptSync(senhaStr, u.senhaSalt, 64);
     const esperado = Buffer.from(u.senhaHash, 'hex');
     if (derivado.length !== esperado.length || !crypto.timingSafeEqual(derivado, esperado)) {
       return { ok: false, status: 401, erro: 'Credenciais inválidas.' };
@@ -113,12 +145,15 @@ class BackendStore {
     };
   }
 
-  revogarToken(jti) {
-    this.state.sessoesRevogadas[jti] = Date.now();
+  revogarToken(jti, expiraEmMs = Date.now() + 1000 * 60 * 60 * 12) {
+    if (!jti) return;
+    this._limparTokensRevogadosExpirados();
+    this.state.sessoesRevogadas[jti] = { revogadoEm: Date.now(), expiraEm: expiraEmMs };
     this._persistir();
   }
 
   tokenRevogado(jti) {
+    if (!jti) return true;
     return Boolean(this.state.sessoesRevogadas[jti]);
   }
 
@@ -133,6 +168,12 @@ class BackendStore {
   sincronizarDadosUsuario(userId, { mutationId, versaoSchema = 3, dados = {} }) {
     if (!this.state.usuarios[userId]) {
       return { ok: false, status: 404, erro: 'Usuário não encontrado.' };
+    }
+    if (!dados || typeof dados !== 'object' || Array.isArray(dados)) {
+      return { ok: false, status: 400, erro: 'Payload de dados inválido para sincronização.' };
+    }
+    if (mutationId && String(mutationId).length > 128) {
+      return { ok: false, status: 400, erro: 'Identificador de idempotência excede o limite permitido.' };
     }
 
     const historicoMutacoes = this.state.mutacoesPorUsuario[userId] || {};

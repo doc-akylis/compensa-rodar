@@ -200,7 +200,7 @@ function cancelarCorrida(id, dadosCancelamento = {}) {
 
   const rawCusto =
     dadosCancelamento.custoCancelamento === undefined ||
-    String(dadosCancelamento.custoCancelamento).trim() === ''
+      String(dadosCancelamento.custoCancelamento).trim() === ''
       ? 0
       : dadosCancelamento.custoCancelamento;
 
@@ -548,10 +548,9 @@ function renderizarGraficoLucroSVG(serie) {
       const stroke = positivo ? '#16A34A' : '#DC2626';
       conteudoPlot += `
         <rect x="${x.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1" />
-        ${
-          p.qtdConcluidas > 0
-            ? `<text x="${(x + barW / 2).toFixed(1)}" y="${(positivo ? Math.max(11, yTop - 4) : Math.min(padT + plotH + 10, yTop + h + 9)).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700" fill="${positivo ? '#166534' : '#991B1B'}">${positivo ? '+' : ''}${escaparHTML(formatarNumero(p.lucroLiquido, 0))}</text>`
-            : ''
+        ${p.qtdConcluidas > 0
+          ? `<text x="${(x + barW / 2).toFixed(1)}" y="${(positivo ? Math.max(11, yTop - 4) : Math.min(padT + plotH + 10, yTop + h + 9)).toFixed(1)}" text-anchor="middle" font-size="8" font-weight="700" fill="${positivo ? '#166534' : '#991B1B'}">${positivo ? '+' : ''}${escaparHTML(formatarNumero(p.lucroLiquido, 0))}</text>`
+          : ''
         }
       `;
     });
@@ -742,10 +741,10 @@ function renderizarDashboard() {
   const dados =
     typeof construirDadosDashboard === 'function'
       ? construirDadosDashboard(todasCorridas, {
-          periodo: filtroPeriodoAtual,
-          dataInicio: dataInicioPersonalizada,
-          dataFim: dataFimPersonalizada
-        })
+        periodo: filtroPeriodoAtual,
+        dataInicio: dataInicioPersonalizada,
+        dataFim: dataFimPersonalizada
+      })
       : null;
 
   const ind = dados && dados.valido ? dados.resumo : calcularIndicadoresDashboard(obterCorridasFiltradas());
@@ -795,6 +794,8 @@ function renderizarDashboard() {
   const elTaxaAceitacao = document.getElementById('dash-taxa-aceitacao');
   const elDistancia = document.getElementById('dash-distancia-total');
   const elTempo = document.getElementById('dash-tempo-rodado');
+  const elHeroGanhoHora = document.getElementById('dash-hero-ganho-hora');
+  const elHeroGanhoKm = document.getElementById('dash-hero-ganho-km');
   const elQtdConcluidas = document.getElementById('dash-qtd-concluidas');
   const elSubQtd = document.getElementById('dash-qtd-simuladas');
   const elRateioCtx = document.getElementById('dash-rateio-contexto');
@@ -803,8 +804,8 @@ function renderizarDashboard() {
     elLucro.textContent = formatarMoeda(ind.lucroRealizado);
     elLucro.className =
       ind.lucroRealizado >= 0
-        ? 'text-2xl font-extrabold text-[#3CE393]'
-        : 'text-2xl font-extrabold text-rose-400';
+        ? 'text-3xl font-extrabold text-[#3CE393]'
+        : 'text-3xl font-extrabold text-rose-400';
   }
   if (elBruto) elBruto.textContent = formatarMoeda(ind.faturamentoRealizado);
   if (elAposTaxas) elAposTaxas.textContent = formatarMoeda(ind.receitaLiquidaRealizada);
@@ -827,6 +828,18 @@ function renderizarDashboard() {
     elTempo.textContent =
       ind.horasTrabalhadas !== null
         ? `${formatarNumero(ind.horasTrabalhadas, 1)} h`
+        : '—';
+  }
+  if (elHeroGanhoHora) {
+    elHeroGanhoHora.textContent =
+      ind.ganhoLiquidoPorHora !== null
+        ? `${formatarMoeda(ind.ganhoLiquidoPorHora)}/h`
+        : '—';
+  }
+  if (elHeroGanhoKm) {
+    elHeroGanhoKm.textContent =
+      ind.ganhoLiquidoPorKm !== null
+        ? `${formatarMoeda(ind.ganhoLiquidoPorKm)}/km`
         : '—';
   }
   if (elQtdConcluidas) elQtdConcluidas.textContent = String(ind.qtdConcluidas);
@@ -913,11 +926,11 @@ function renderizarDashboard() {
       const dataFormatada = Number.isNaN(dataObj.getTime())
         ? ''
         : dataObj.toLocaleString('pt-BR', {
-            day: '2-digit',
-            month: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit'
-          });
+          day: '2-digit',
+          month: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
 
       const badgeStatus = badges[c.status] || badges.aceita;
       const badgeLegado =
@@ -950,10 +963,9 @@ function renderizarDashboard() {
           <div class="text-[10px] text-slate-400 mt-1 px-0.5">
             Estimativa inicial: ${formatarMoeda(est.receitaConsiderada)} | Lucro est.: ${formatarMoeda(est.lucroLiquido)}
           </div>
-          ${
-            real.observacoes
-              ? `<p class="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 mt-2">${escaparHTML(real.observacoes)}</p>`
-              : ''
+          ${real.observacoes
+            ? `<p class="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 mt-2">${escaparHTML(real.observacoes)}</p>`
+            : ''
           }
         `;
       } else {
@@ -1110,11 +1122,10 @@ function renderizarSecaoMetas(metas) {
         </div>
 
         <div class="text-[11px] text-slate-500">
-          ${
-            meta.atingida
-              ? `Superávit sobre a meta: <strong>${formatarMoeda(Math.max(0, meta.realizado - meta.valorAlvoPeriodo))}</strong>`
-              : `Falta para alcançar: <strong class="text-slate-800">${formatarMoeda(meta.restante)}</strong>`
-          }
+          ${meta.atingida
+        ? `Superávit sobre a meta: <strong>${formatarMoeda(Math.max(0, meta.realizado - meta.valorAlvoPeriodo))}</strong>`
+        : `Falta para alcançar: <strong class="text-slate-800">${formatarMoeda(meta.restante)}</strong>`
+      }
         </div>
       </div>
     `;
@@ -1178,15 +1189,13 @@ function renderizarSecaoComparacao(comp) {
       <strong>${escaparHTML(comp.rotuloAtual)}</strong> (${escaparHTML(comp.descricaoAtual)}) vs.
       <strong>${escaparHTML(comp.rotuloAnterior)}</strong> (${escaparHTML(comp.descricaoAnterior)})
     </div>
-    ${
-      comp.avisoDuracao
-        ? `<div class="mb-2.5 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2 text-[11px] text-amber-900">${escaparHTML(comp.avisoDuracao)}</div>`
-        : ''
+    ${comp.avisoDuracao
+      ? `<div class="mb-2.5 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-2 text-[11px] text-amber-900">${escaparHTML(comp.avisoDuracao)}</div>`
+      : ''
     }
-    ${
-      !comp.temDadosAnterior
-        ? '<p class="text-[11px] text-slate-500 mb-2">Sem corridas concluídas no período anterior para calcular variação percentual.</p>'
-        : ''
+    ${!comp.temDadosAnterior
+      ? '<p class="text-[11px] text-slate-500 mb-2">Sem corridas concluídas no período anterior para calcular variação percentual.</p>'
+      : ''
     }
     <div class="grid grid-cols-2 gap-2">
       ${cardItem('Faturamento Bruto', comp.faturamento, formatarMoeda)}

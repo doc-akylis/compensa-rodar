@@ -1,16 +1,15 @@
-# Compensa Rodar? — Backend Opcional de Contas e Sincronização
+# Compensa Rodar? — Backend Próprio Opcional (Legado / Transição)
 
-O PWA hospedado no **GitHub Pages** opera integralmente em modo local offline-first (`localStorage` + backup JSON v3). Como o GitHub Pages é hospedagem estática, este diretório fornece um backend HTTP modular em Node.js puro (zero dependências externas) para quem desejar ativar contas autenticadas, backup remoto e sincronização multi-dispositivo em infraestrutura própria.
+> **Status Arquitetural:** **OPCIONAL / LEGADO DE TRANSIÇÃO** — o modo padrão do **Compensa Rodar?** é **100% local offline** (`localStorage` + Backup JSON v3), e a camada oficial de nuvem opcional é **Supabase Auth + PostgreSQL com RLS** ([docs/ARQUITETURA_SUPABASE.md](../docs/ARQUITETURA_SUPABASE.md)). Este servidor Node.js permanece preservado, auditado e fora do fluxo obrigatório da interface (recolhido em *Perfil → Configurações Avançadas*).
 
-## Recursos Implementados
+## Recursos Auditados e Endurecidos
 
-- Autenticação segura com `crypto.scryptSync` + salt aleatório por usuário + `timingSafeEqual` (senhas nunca salvas em texto puro).
-- Tokens Bearer assinados com HMAC-SHA256 (`HS256`) com expiração e revogação (`POST /api/auth/logout`).
-- Isolamento estrito por usuário (`token.sub`): nenhum usuário acessa dados de outro perfil.
-- Sincronização idempotente (`POST /api/sync` com header `X-Idempotency-Key` / `mutationId`) e mesclagem sem duplicação de entidades, retornando lista explícita de conflitos resolvidos.
-- Migração versionada de banco (`VERSAO_DB_BACKEND = 1`).
+- **Autenticação segura:** `crypto.scryptSync` + salt aleatório por usuário + `crypto.timingSafeEqual`, proteção contra timing oracle em e-mail inexistente, validação estrita de e-mail e limite máximo de 128 caracteres na senha.
+- **Tokens HMAC-SHA256 (`HS256`):** validação explícita de `header.alg`/`typ`, presença de `jti`, expiração automática e revogação imediata no logout com limpeza periódica de tokens expirados.
+- **Proteção HTTP e concorrência:** headers `Cache-Control: no-store`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, rate limiting por IP em `/api/auth/*` (`429`) e escrita atômica em disco com arquivos temporários únicos (`UUID`) para suportar requisições concorrentes sem colisão.
+- **Isolamento e sincronização idempotente:** escopo estrito por `token.sub` e `POST /api/sync` idempotente via `X-Idempotency-Key` / `mutationId`.
 
-## Execução Local
+## Execução Local (Opcional)
 
 ```powershell
 $env:COMPENSA_AUTH_SECRET = "defina-um-segredo-forte-aqui"
@@ -18,4 +17,8 @@ $env:COMPENSA_CORS_ORIGIN = "https://doc-akylis.github.io"
 node backend/server.js
 ```
 
-> **Nota de Infraestrutura e Transição (B8):** o provedor oficial principal de autenticação e nuvem do projeto passou a ser **Supabase Auth + PostgreSQL com RLS** (ver [docs/ARQUITETURA_SUPABASE.md](../docs/ARQUITETURA_SUPABASE.md) e `supabase/migrations/`). Este diretório `backend/` e `src/infrastructure/sync-client.js` permanecem preservados em modo de transição/compatibilidade local auto-hospedada enquanto a instância remota Supabase não estiver provisionada em produção, evitando remoção prematura e mantendo todos os testes de regressão operacionais.
+## Testes Automatizados
+
+```powershell
+node --test tests/backend_sync.test.js
+```

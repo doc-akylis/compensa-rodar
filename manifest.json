@@ -2,20 +2,71 @@
   "id": "./",
   "name": "Compensa Rodar? — Calculadora para Motoristas",
   "short_name": "Compensa Rodar?",
-  "description": "Calculadora de viabilidade de corridas e gestão financeira offline para motoristas de Uber, 99, InDrive e Particular.",
+  "description": "Calculadora rápida de corridas e controle financeiro 100% offline para motoristas de Uber, 99, InDrive e Particular.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
   "background_color": "#F4F7F6",
   "theme_color": "#0A2623",
   "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": ["finance", "productivity", "utilities"],
   "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "./assets/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Simular Corrida",
+      "short_name": "Simular",
+      "description": "Calcular rapidamente se uma oferta compensa rodar",
+      "url": "./index.html"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./assets/screenshots/mobile-simulador.png",
+      "sizes": "390x844",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Simulador rápido de corridas no celular"
+    },
+    {
+      "src": "./assets/screenshots/desktop-resumo.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Resumo financeiro simplificado do motorista"
     }
   ]
 }

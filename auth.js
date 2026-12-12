@@ -387,8 +387,8 @@ function renderizarListaPerfisLocais() {
     </p>
     <div class="space-y-2 mb-3">
       ${perfis
-        .map(
-          (p) => `
+      .map(
+        (p) => `
           <button
             type="button"
             onclick="entrarPerfilLocal('${esc(p.id)}')"
@@ -403,8 +403,8 @@ function renderizarListaPerfisLocais() {
             </span>
           </button>
         `
-        )
-        .join('')}
+      )
+      .join('')}
     </div>
   `;
 }

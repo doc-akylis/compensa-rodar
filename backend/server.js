@@ -27,8 +27,10 @@ function verificarToken(token, segredo) {
   const b = Buffer.from(esperado);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
+    const header = JSON.parse(Buffer.from(h, 'base64url').toString('utf8'));
+    if (!header || header.alg !== 'HS256' || header.typ !== 'JWT') return null;
     const payload = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
-    if (!payload.sub || !payload.exp || Date.now() > payload.exp) return null;
+    if (!payload || !payload.sub || !payload.jti || !payload.exp || Date.now() > payload.exp) return null;
     return payload;
   } catch (_) {
     return null;
@@ -63,7 +65,11 @@ function lerJsonBody(req, limiteBytes = 1024 * 1024) {
 function enviarJson(res, status, corpo, origemPermitida = '*') {
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    Pragma: 'no-cache',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
     'Access-Control-Allow-Origin': origemPermitida,
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Idempotency-Key',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
@@ -75,6 +81,21 @@ function criarServidorBackend(opcoes = {}) {
   const segredo = opcoes.segredo || process.env.COMPENSA_AUTH_SECRET || crypto.randomBytes(32).toString('hex');
   const origemCors = opcoes.origemCors || process.env.COMPENSA_CORS_ORIGIN || 'https://doc-akylis.github.io';
   const store = opcoes.store || new BackendStore(opcoes.arquivoDbPath || null);
+  const maxTentativasAuthPorMinuto = Number(opcoes.maxTentativasAuthPorMinuto) || 30;
+  const janelaAuthPorIp = new Map();
+
+  function verificarRateLimitAuth(req) {
+    const ip = String((req.socket && req.socket.remoteAddress) || 'local');
+    const agora = Date.now();
+    const registros = (janelaAuthPorIp.get(ip) || []).filter((ts) => agora - ts < 60_000);
+    if (registros.length >= maxTentativasAuthPorMinuto) {
+      janelaAuthPorIp.set(ip, registros);
+      return false;
+    }
+    registros.push(agora);
+    janelaAuthPorIp.set(ip, registros);
+    return true;
+  }
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
@@ -95,6 +116,9 @@ function criarServidorBackend(opcoes = {}) {
 
     try {
       if (req.method === 'POST' && url.pathname === '/api/auth/register') {
+        if (!verificarRateLimitAuth(req)) {
+          return enviarJson(res, 429, { ok: false, erro: 'Muitas tentativas. Aguarde um minuto.' }, origemCors);
+        }
         const body = await lerJsonBody(req);
         const r = store.criarUsuario(body);
         if (!r.ok) return enviarJson(res, r.status || 400, { ok: false, erro: r.erro }, origemCors);
@@ -107,6 +131,9 @@ function criarServidorBackend(opcoes = {}) {
       }
 
       if (req.method === 'POST' && url.pathname === '/api/auth/login') {
+        if (!verificarRateLimitAuth(req)) {
+          return enviarJson(res, 429, { ok: false, erro: 'Muitas tentativas. Aguarde um minuto.' }, origemCors);
+        }
         const body = await lerJsonBody(req);
         const r = store.autenticarUsuario(body);
         if (!r.ok) return enviarJson(res, r.status || 401, { ok: false, erro: r.erro }, origemCors);
@@ -127,7 +154,7 @@ function criarServidorBackend(opcoes = {}) {
       }
 
       if (req.method === 'POST' && url.pathname === '/api/auth/logout') {
-        store.revogarToken(claims.jti);
+        store.revogarToken(claims.jti, claims.exp);
         return enviarJson(res, 200, { ok: true }, origemCors);
       }
 

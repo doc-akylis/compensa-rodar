@@ -1,15 +1,26 @@
 package com.compensarodar.companion.parser
 
+import com.compensarodar.companion.model.FieldConfidence
 import com.compensarodar.companion.model.ParsedOffer
 import com.compensarodar.companion.model.ReviewField
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
  * Parser tolerante a múltiplos layouts para texto OCR de ofertas de corrida no Brasil.
- * Não fixa coordenadas de tela e nunca inventa valores ausentes.
+ * - Não fixa coordenadas de tela.
+ * - Separa rigorosamente distância/tempo até embarque, viagem e total.
+ * - Nunca inventa valores ausentes e atribui nível de confiança por campo.
  */
 object OfferTextParser {
+
+    private enum class MetricRole {
+        PICKUP,
+        TRIP,
+        TOTAL,
+        UNKNOWN
+    }
 
     private data class CurrencyMatch(
         val value: Double,
@@ -21,8 +32,11 @@ object OfferTextParser {
     private data class MetricMatch(
         val value: Double,
         val context: String,
+        val role: MetricRole,
         val startIndex: Int
     )
+
+    private val diacriticsRegex = Regex("\\p{InCombiningDiacriticalMarks}+")
 
     private val currencyRegex = Regex(
         """([+-])?[ \t]*(?:R[ \t]*\$|RS)[ \t]*([+-]?[ \t]*\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)""",
@@ -47,16 +61,20 @@ object OfferTextParser {
     )
 
     private val offerKeywordRegex = Regex(
-        """\b(uber\s*x|comfort|black|flash|99\s*pop|99\s*moto|indrive|embarque|passageiro|aceitar|nova\s+corrida|viagem)\b""",
+        """\b(uber\s*x|uber\s*moto|uber\s*flash|uber\s*bag|comfort|black|flash|99\s*pop|99\s*plus|99\s*moto|99\s*entrega|indrive|embarque|passageiro|aceitar|nova\s+corrida|viagem)\b""",
         RegexOption.IGNORE_CASE
     )
+
+    private val totalRoleRegex = Regex("""\b(distancia\s+total|tempo\s+total|total)\b""")
+    private val pickupRoleRegex = Regex("""\b(embarque|retirada|ate\s+voce|ate\s+o?\s*passageiro|coleta|buscar|de\s+distancia)\b""")
+    private val tripRoleRegex = Regex("""\b(viagem|corrida|destino|entrega|percurso|trajeto)\b""")
 
     private val dynamicHintRegex = Regex("""(din[aâ]mic[oa]|alta\s+demanda|turbo|\+\s*R\$\s*\d+(?:[.,]\d{1,2})?)""", RegexOption.IGNORE_CASE)
     private val ratingHintRegex = Regex("""(?:★|nota|estrelas?)\s*([1-5][.,]\d{1,2})""", RegexOption.IGNORE_CASE)
 
-    fun parse(rawText: String): ParsedOffer {
+    fun parse(rawText: String, capturedAtMs: Long = System.currentTimeMillis()): ParsedOffer {
         if (rawText.isBlank()) {
-            return emptyOffer()
+            return emptyOffer(capturedAtMs)
         }
 
         val normalizedLines = rawText
@@ -67,6 +85,12 @@ object OfferTextParser {
 
         val fullText = normalizedLines.joinToString("\n")
         val reviewFields = mutableSetOf<ReviewField>()
+        val confidence = mutableMapOf(
+            ReviewField.FARE to FieldConfidence.MISSING,
+            ReviewField.DISTANCE to FieldConfidence.MISSING,
+            ReviewField.TIME to FieldConfidence.MISSING,
+            ReviewField.PLATFORM to FieldConfidence.MISSING
+        )
         val warnings = mutableListOf<String>()
         val hints = mutableListOf<String>()
 
@@ -75,9 +99,13 @@ object OfferTextParser {
         val detectedPlatform = platformResult.first
         if (platformResult.second != null) {
             reviewFields.add(ReviewField.PLATFORM)
+            confidence[ReviewField.PLATFORM] = FieldConfidence.LOW
             warnings.add(platformResult.second!!)
         } else if (detectedPlatform == null) {
             reviewFields.add(ReviewField.PLATFORM)
+            confidence[ReviewField.PLATFORM] = FieldConfidence.MISSING
+        } else {
+            confidence[ReviewField.PLATFORM] = FieldConfidence.HIGH
         }
 
         // 2. Valor monetário principal (filtra taxas unitárias R$/km, R$/h e bônus "+ R$")
@@ -91,11 +119,16 @@ object OfferTextParser {
                     warnings.add("Apenas valor adicional (+ R$) encontrado; confira o valor total.")
                 }
                 reviewFields.add(ReviewField.FARE)
+                confidence[ReviewField.FARE] = FieldConfidence.MISSING
                 null
             }
-            primaryCandidates.size == 1 -> primaryCandidates.first()
+            primaryCandidates.size == 1 -> {
+                confidence[ReviewField.FARE] = FieldConfidence.HIGH
+                primaryCandidates.first()
+            }
             else -> {
                 reviewFields.add(ReviewField.FARE)
+                confidence[ReviewField.FARE] = FieldConfidence.MEDIUM
                 warnings.add("Múltiplos valores encontrados na tela; confira o valor principal.")
                 primaryCandidates.maxOrNull()
             }
@@ -109,55 +142,129 @@ object OfferTextParser {
         var tripTimeMin: Int? = null
 
         when (times.size) {
-            0 -> reviewFields.add(ReviewField.TIME)
+            0 -> {
+                reviewFields.add(ReviewField.TIME)
+                confidence[ReviewField.TIME] = FieldConfidence.MISSING
+            }
             1 -> {
                 val single = times.first()
-                if (single.context.contains("embarque") || single.context.contains("at[eé] voc") || single.context.contains("retirada")) {
+                if (single.role == MetricRole.PICKUP) {
                     pickupTimeMin = single.value.roundToInt()
                     reviewFields.add(ReviewField.TIME)
+                    confidence[ReviewField.TIME] = FieldConfidence.LOW
                     warnings.add("Somente tempo até o embarque reconhecido; informe o tempo da viagem.")
                 } else {
                     tripTimeMin = single.value.roundToInt()
+                    confidence[ReviewField.TIME] = if (single.role == MetricRole.TRIP || single.role == MetricRole.TOTAL) {
+                        FieldConfidence.HIGH
+                    } else {
+                        FieldConfidence.MEDIUM
+                    }
                 }
             }
-            2 -> {
-                pickupTimeMin = times[0].value.roundToInt()
-                tripTimeMin = times[1].value.roundToInt()
-            }
             else -> {
-                pickupTimeMin = times[0].value.roundToInt()
-                tripTimeMin = times[1].value.roundToInt()
-                reviewFields.add(ReviewField.TIME)
-                warnings.add("Múltiplos tempos reconhecidos; confira embarque e viagem.")
+                val pickupTagged = times.firstOrNull { it.role == MetricRole.PICKUP }
+                val tripTagged = times.firstOrNull { it.role == MetricRole.TRIP }
+                val totalTagged = times.firstOrNull { it.role == MetricRole.TOTAL }
+
+                if (pickupTagged != null && tripTagged != null && pickupTagged != tripTagged) {
+                    pickupTimeMin = pickupTagged.value.roundToInt()
+                    tripTimeMin = tripTagged.value.roundToInt()
+                    confidence[ReviewField.TIME] = FieldConfidence.HIGH
+                } else if (pickupTagged != null && totalTagged != null && totalTagged.value > pickupTagged.value) {
+                    pickupTimeMin = pickupTagged.value.roundToInt()
+                    tripTimeMin = (totalTagged.value - pickupTagged.value).roundToInt()
+                    confidence[ReviewField.TIME] = FieldConfidence.HIGH
+                } else if (times.size == 2) {
+                    // Respeita rótulos quando apenas um estiver explícito
+                    if (times[0].role == MetricRole.TRIP && times[1].role != MetricRole.TRIP) {
+                        tripTimeMin = times[0].value.roundToInt()
+                        pickupTimeMin = times[1].value.roundToInt()
+                    } else {
+                        pickupTimeMin = times[0].value.roundToInt()
+                        tripTimeMin = times[1].value.roundToInt()
+                    }
+                    confidence[ReviewField.TIME] = if (pickupTagged != null || tripTagged != null) {
+                        FieldConfidence.HIGH
+                    } else {
+                        FieldConfidence.MEDIUM
+                    }
+                } else {
+                    pickupTimeMin = times[0].value.roundToInt()
+                    tripTimeMin = times[1].value.roundToInt()
+                    reviewFields.add(ReviewField.TIME)
+                    confidence[ReviewField.TIME] = FieldConfidence.LOW
+                    warnings.add("Múltiplos tempos reconhecidos; confira embarque e viagem.")
+                }
             }
         }
 
-        // 4. Distâncias (km e metros)
+        // 4. Distâncias (km e metros) com separação estrita entre Embarque, Viagem e Total
         val distances = extractDistances(textWithoutTimes, warnings)
         var pickupDistanceKm: Double? = null
         var tripDistanceKm: Double? = null
+        var totalDistanceKm: Double? = null
 
         when (distances.size) {
-            0 -> reviewFields.add(ReviewField.DISTANCE)
+            0 -> {
+                reviewFields.add(ReviewField.DISTANCE)
+                confidence[ReviewField.DISTANCE] = FieldConfidence.MISSING
+            }
             1 -> {
                 val single = distances.first()
-                if (single.context.contains("embarque") || single.context.contains("at[eé] voc") || single.context.contains("retirada")) {
+                if (single.role == MetricRole.PICKUP) {
                     pickupDistanceKm = round2(single.value)
                     reviewFields.add(ReviewField.DISTANCE)
+                    confidence[ReviewField.DISTANCE] = FieldConfidence.LOW
                     warnings.add("Somente distância até o embarque reconhecida; informe a distância da viagem.")
                 } else {
                     tripDistanceKm = round2(single.value)
+                    totalDistanceKm = tripDistanceKm
+                    confidence[ReviewField.DISTANCE] = if (single.role == MetricRole.TRIP || single.role == MetricRole.TOTAL) {
+                        FieldConfidence.HIGH
+                    } else {
+                        FieldConfidence.MEDIUM
+                    }
                 }
             }
-            2 -> {
-                pickupDistanceKm = round2(distances[0].value)
-                tripDistanceKm = round2(distances[1].value)
-            }
             else -> {
-                pickupDistanceKm = round2(distances[0].value)
-                tripDistanceKm = round2(distances[1].value)
-                reviewFields.add(ReviewField.DISTANCE)
-                warnings.add("Múltiplas distâncias reconhecidas; confira embarque e viagem.")
+                val pickupTagged = distances.firstOrNull { it.role == MetricRole.PICKUP }
+                val tripTagged = distances.firstOrNull { it.role == MetricRole.TRIP }
+                val totalTagged = distances.firstOrNull { it.role == MetricRole.TOTAL }
+
+                if (pickupTagged != null && tripTagged != null && pickupTagged != tripTagged) {
+                    pickupDistanceKm = round2(pickupTagged.value)
+                    tripDistanceKm = round2(tripTagged.value)
+                    totalDistanceKm = round2(pickupDistanceKm + tripDistanceKm)
+                    confidence[ReviewField.DISTANCE] = FieldConfidence.HIGH
+                } else if (pickupTagged != null && totalTagged != null && totalTagged.value > pickupTagged.value) {
+                    // Nunca mistura distância total com distância da viagem: deriva viagem = total - embarque
+                    pickupDistanceKm = round2(pickupTagged.value)
+                    totalDistanceKm = round2(totalTagged.value)
+                    tripDistanceKm = round2(totalDistanceKm - pickupDistanceKm)
+                    confidence[ReviewField.DISTANCE] = FieldConfidence.HIGH
+                } else if (distances.size == 2) {
+                    if (distances[0].role == MetricRole.TRIP && distances[1].role != MetricRole.TRIP) {
+                        tripDistanceKm = round2(distances[0].value)
+                        pickupDistanceKm = round2(distances[1].value)
+                    } else {
+                        pickupDistanceKm = round2(distances[0].value)
+                        tripDistanceKm = round2(distances[1].value)
+                    }
+                    totalDistanceKm = round2((pickupDistanceKm ?: 0.0) + (tripDistanceKm ?: 0.0))
+                    confidence[ReviewField.DISTANCE] = if (pickupTagged != null || tripTagged != null) {
+                        FieldConfidence.HIGH
+                    } else {
+                        FieldConfidence.MEDIUM
+                    }
+                } else {
+                    pickupDistanceKm = round2(distances[0].value)
+                    tripDistanceKm = round2(distances[1].value)
+                    totalDistanceKm = round2(pickupDistanceKm + tripDistanceKm)
+                    reviewFields.add(ReviewField.DISTANCE)
+                    confidence[ReviewField.DISTANCE] = FieldConfidence.LOW
+                    warnings.add("Múltiplas distâncias reconhecidas; confira embarque e viagem.")
+                }
             }
         }
 
@@ -192,13 +299,16 @@ object OfferTextParser {
             fareBrl = fareBrl,
             pickupDistanceKm = pickupDistanceKm,
             tripDistanceKm = tripDistanceKm,
+            totalDistanceKm = totalDistanceKm,
             pickupTimeMin = pickupTimeMin,
             tripTimeMin = tripTimeMin,
             isLikelyOffer = isLikelyOffer,
             fieldsNeedingReview = reviewFields.toSet(),
+            fieldConfidence = confidence.toMap(),
             warnings = warnings.distinct(),
             additionalHints = hints.distinct().take(3),
-            fingerprint = fingerprint
+            fingerprint = fingerprint,
+            capturedAtMs = capturedAtMs
         )
     }
 
@@ -226,15 +336,12 @@ object OfferTextParser {
                 warnings.add("Valor monetário inválido ignorado no OCR.")
                 continue
             }
-            val ctxBeforeSameLine = text.substring(safeCtxStart, ctxEnd).lowercase(Locale.ROOT)
-            val tailLower = tailSameLine.lowercase(Locale.ROOT)
+            val ctxBeforeSameLine = stripAccents(text.substring(safeCtxStart, ctxEnd))
+            val tailLower = stripAccents(tailSameLine)
             val isSurgeAddon = prefixSign == "+" ||
                 ctxBeforeSameLine.contains("adicional") ||
-                ctxBeforeSameLine.contains("bônus") ||
                 ctxBeforeSameLine.contains("bonus") ||
-                ctxBeforeSameLine.contains("dinâm") ||
                 ctxBeforeSameLine.contains("dinam") ||
-                tailLower.contains("dinâm") ||
                 tailLower.contains("dinam")
             found.add(
                 CurrencyMatch(
@@ -258,15 +365,14 @@ object OfferTextParser {
             val mins = if (rawMins.isNotEmpty()) rawMins.toIntOrNull() ?: 0 else 0
             val totalMin = hours * 60 + mins
             if (totalMin in 1..600) {
-                val ctx = surroundingLowerContext(text, m.range)
-                matches.add(MetricMatch(totalMin.toDouble(), ctx, m.range.first))
+                val ctx = sameLineContext(text, m.range)
+                matches.add(MetricMatch(totalMin.toDouble(), ctx, classifyRole(ctx), m.range.first))
                 occupiedRanges.add(m.range)
             } else {
                 warnings.add("Tempo fora da faixa esperada ignorado.")
             }
         }
 
-        // Remove faixas de "Xh Ym" para evitar dupla leitura ou colisão com metros ("1h 15m")
         val maskedBuilder = StringBuilder(text)
         for (range in occupiedRanges) {
             for (i in range) {
@@ -281,8 +387,8 @@ object OfferTextParser {
                 warnings.add("Tempo em minutos inválido ou negativo ignorado.")
                 continue
             }
-            val ctx = surroundingLowerContext(textWithoutCompound, m.range)
-            matches.add(MetricMatch(parsed, ctx, m.range.first))
+            val ctx = sameLineContext(textWithoutCompound, m.range)
+            matches.add(MetricMatch(parsed, ctx, classifyRole(ctx), m.range.first))
             for (i in m.range) {
                 maskedBuilder.setCharAt(i, ' ')
             }
@@ -311,18 +417,27 @@ object OfferTextParser {
                 warnings.add("Distância fora da faixa realista ignorada.")
                 continue
             }
-            val ctx = surroundingLowerContext(text, m.range)
-            matches.add(MetricMatch(km, ctx, m.range.first))
+            val ctx = sameLineContext(text, m.range)
+            matches.add(MetricMatch(km, ctx, classifyRole(ctx), m.range.first))
         }
         return matches
     }
 
+    private fun classifyRole(normalizedContext: String): MetricRole {
+        return when {
+            totalRoleRegex.containsMatchIn(normalizedContext) -> MetricRole.TOTAL
+            pickupRoleRegex.containsMatchIn(normalizedContext) -> MetricRole.PICKUP
+            tripRoleRegex.containsMatchIn(normalizedContext) -> MetricRole.TRIP
+            else -> MetricRole.UNKNOWN
+        }
+    }
+
     private fun detectPlatform(text: String): Pair<String?, String?> {
         val hits = linkedSetOf<String>()
-        if (Regex("""\buber\b|uber\s*x|\bcomfort\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+        if (Regex("""\buber\b|uber\s*x|uber\s*moto|uber\s*flash|uber\s*bag|\bcomfort\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
             hits.add("Uber")
         }
-        if (Regex("""\b99\b|99\s*pop|99\s*plus""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
+        if (Regex("""\b99\b|99\s*pop|99\s*plus|99\s*moto|99\s*entrega""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
             hits.add("99")
         }
         if (Regex("""\bindrive\b|in\s*drive""", RegexOption.IGNORE_CASE).containsMatchIn(text)) {
@@ -339,9 +454,6 @@ object OfferTextParser {
         }
     }
 
-    /**
-     * Aceita vírgula decimal PT-BR, ponto decimal e separador de milhar simples (ex.: 1.250,50).
-     */
     internal fun parseFlexibleNumber(raw: String): Double? {
         val clean = raw.trim().replace(" ", "")
         if (clean.isEmpty()) return null
@@ -351,7 +463,6 @@ object OfferTextParser {
 
         val normalized = when {
             hasComma && hasDot -> {
-                // Ex: 1.250,50 -> remove ponto de milhar e troca vírgula por ponto
                 if (clean.lastIndexOf(',') > clean.lastIndexOf('.')) {
                     clean.replace(".", "").replace(",", ".")
                 } else {
@@ -360,7 +471,6 @@ object OfferTextParser {
             }
             hasComma -> clean.replace(",", ".")
             else -> {
-                // Evita tratar 1.250 como milhar caso tenha 3 dígitos e venha após R$ sem centavos? Em corridas, R$ 1.250 raramente ocorre sem vírgula, mantemos decimal padrão se <= 2 dígitos, milhar se padrão \d{1,3}\.\d{3}
                 if (Regex("""^\d{1,3}(?:\.\d{3})+$""").matches(clean)) {
                     clean.replace(".", "")
                 } else {
@@ -371,10 +481,21 @@ object OfferTextParser {
         return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
     }
 
-    private fun surroundingLowerContext(text: String, range: IntRange): String {
-        val start = maxOf(0, range.first - 24)
-        val end = minOf(text.length, range.last + 25)
-        return text.substring(start, end).lowercase(Locale.ROOT)
+    private fun stripAccents(input: String): String {
+        val norm = Normalizer.normalize(input, Normalizer.Form.NFD)
+        return diacriticsRegex.replace(norm, "").lowercase(Locale.ROOT)
+    }
+
+    /**
+     * Extrai o contexto da mesma linha do token (evitando que rótulo da linha vizinha
+     * contamine o papel semântico de embarque vs viagem).
+     */
+    private fun sameLineContext(text: String, range: IntRange): String {
+        val lineStart = if (range.first <= 0) 0 else text.lastIndexOf('\n', range.first - 1).let { if (it < 0) 0 else it + 1 }
+        val lineEnd = text.indexOf('\n', range.last + 1).let { if (it < 0) text.length else it }
+        val start = maxOf(lineStart, range.first - 32)
+        val end = minOf(lineEnd, range.last + 32)
+        return stripAccents(text.substring(start, end))
     }
 
     private fun round2(value: Double): Double = kotlin.math.round(value * 100.0) / 100.0
@@ -397,17 +518,25 @@ object OfferTextParser {
         ).joinToString("|")
     }
 
-    private fun emptyOffer(): ParsedOffer = ParsedOffer(
+    private fun emptyOffer(capturedAtMs: Long): ParsedOffer = ParsedOffer(
         platform = null,
         fareBrl = null,
         pickupDistanceKm = null,
         tripDistanceKm = null,
+        totalDistanceKm = null,
         pickupTimeMin = null,
         tripTimeMin = null,
         isLikelyOffer = false,
         fieldsNeedingReview = setOf(ReviewField.FARE, ReviewField.DISTANCE, ReviewField.TIME, ReviewField.PLATFORM),
+        fieldConfidence = mapOf(
+            ReviewField.FARE to FieldConfidence.MISSING,
+            ReviewField.DISTANCE to FieldConfidence.MISSING,
+            ReviewField.TIME to FieldConfidence.MISSING,
+            ReviewField.PLATFORM to FieldConfidence.MISSING
+        ),
         warnings = emptyList(),
         additionalHints = emptyList(),
-        fingerprint = "-|-|-|-|-|-"
+        fingerprint = "-|-|-|-|-|-",
+        capturedAtMs = capturedAtMs
     )
 }

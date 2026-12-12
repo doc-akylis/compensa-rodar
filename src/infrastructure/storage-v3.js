@@ -689,6 +689,30 @@
     };
   }
 
+  /**
+   * Estima o espaço ocupado pelo aplicativo no localStorage (UTF-16 aprox.)
+   * para diagnóstico de capacidade frente à cota típica de 5 MB.
+   */
+  function estimarUsoStorageLocal() {
+    if (typeof localStorage === 'undefined') {
+      return { chavesApp: 0, bytesEstimados: 0, kbEstimados: 0, percentualCota5MB: 0 };
+    }
+    let chavesApp = 0;
+    let caracteres = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('compensa_rodar_')) {
+        chavesApp += 1;
+        const v = localStorage.getItem(k) || '';
+        caracteres += k.length + v.length;
+      }
+    }
+    const bytesEstimados = caracteres * 2;
+    const kbEstimados = Number((bytesEstimados / 1024).toFixed(1));
+    const percentualCota5MB = Number(((bytesEstimados / (5 * 1024 * 1024)) * 100).toFixed(2));
+    return { chavesApp, bytesEstimados, kbEstimados, percentualCota5MB };
+  }
+
   const StorageV3 = {
     VERSAO_SCHEMA_V3,
     VERSAO_BACKUP_V3,
@@ -727,7 +751,8 @@
     executarMigracaoV3,
     validarIntegridadeDadosUsuario,
     gerarBackupCompletoV3,
-    restaurarBackupCompletoV3
+    restaurarBackupCompletoV3,
+    estimarUsoStorageLocal
   };
 
   if (root) {

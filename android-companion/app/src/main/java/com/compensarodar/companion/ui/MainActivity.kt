@@ -23,17 +23,22 @@ import com.compensarodar.companion.capture.CaptureSessionRepository
 import com.compensarodar.companion.capture.ScreenCaptureService
 import com.compensarodar.companion.databinding.ActivityMainBinding
 import com.compensarodar.companion.link.PwaDeepLinkBuilder
+import com.compensarodar.companion.model.CaptureHistoryStatus
+import com.compensarodar.companion.model.CaptureStatus
 import com.compensarodar.companion.model.ConfirmedOffer
+import com.compensarodar.companion.model.FieldConfidence
 import com.compensarodar.companion.model.ParsedOffer
 import com.compensarodar.companion.model.ReviewField
 import com.compensarodar.companion.parser.OfferTextParser
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 
 /**
- * Interface mínima do Compensa Rodar? Companion (MVP para Pitch).
- * Gerencia autorização explícita de captura, conferência manual de campos reconhecidos por OCR
- * e encaminhamento validado ao simulador oficial do PWA.
+ * Interface principal do Compensa Rodar? Leitor (Android Companion).
+ * Gerencia autorização oficial MediaProjection, captura contínua local com 7 estados visíveis,
+ * conferência com nível de confiança por campo e encaminhamento ao simulador oficial do PWA.
  */
 class MainActivity : AppCompatActivity() {
 
@@ -59,7 +64,7 @@ class MainActivity : AppCompatActivity() {
                 }
                 ContextCompat.startForegroundService(this, startIntent)
             } else {
-                CaptureSessionRepository.onStatusUpdate(
+                CaptureSessionRepository.onSessionStopped(
                     "Autorização de captura cancelada pelo usuário. Nenhuma tela foi lida."
                 )
             }
@@ -109,7 +114,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnSimulateOfferDemo.setOnClickListener {
-            // Texto representativo para ensaio rápido no pitch usando o mesmo parser real
             val sampleOcrText = """
                 UberX • Viagem
                 R$ 28,50
@@ -158,23 +162,36 @@ class MainActivity : AppCompatActivity() {
     private fun selectedIntervalMs(): Long = when (binding.rgScanInterval.checkedRadioButtonId) {
         R.id.rbIntervalFast -> 1500L
         R.id.rbIntervalEco -> 4000L
-        else -> 2500L
+        else -> 2000L
     }
 
     private fun observeSessionState() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 CaptureSessionRepository.state.collect { state ->
-                    binding.tvStatusTitle.text = if (state.isCapturing) {
-                        getString(R.string.status_active)
-                    } else {
-                        getString(R.string.status_inactive)
+                    binding.tvStatusTitle.text = state.captureStatus.label
+                    binding.tvStatusBadge.text = when (state.captureStatus) {
+                        CaptureStatus.AWAITING_AUTHORIZATION -> "AGUARDANDO"
+                        CaptureStatus.ACTIVE -> "ATIVA"
+                        CaptureStatus.OFFER_IDENTIFIED -> "OFERTA"
+                        CaptureStatus.OFFER_REPEATED -> "REPETIDA"
+                        CaptureStatus.INCOMPLETE_DATA -> "REVISAR"
+                        CaptureStatus.READ_ERROR -> "AVISO"
+                        CaptureStatus.STOPPED -> "PARADA"
                     }
-                    binding.tvStatusBadge.text = if (state.isCapturing) "ATIVA" else "INATIVA"
                     binding.tvStatusBadge.setBackgroundResource(
                         if (state.isCapturing) R.drawable.bg_badge_active else R.drawable.bg_badge_inactive
                     )
                     binding.tvStatusDescription.text = state.statusMessage
+
+                    if (state.isCapturing || state.framesAnalyzed > 0 || state.framesSkippedUnchanged > 0) {
+                        binding.tvCaptureMetrics.visibility = View.VISIBLE
+                        binding.tvCaptureMetrics.text =
+                            "Leituras OCR: ${state.framesAnalyzed} • Pulados (tela igual): ${state.framesSkippedUnchanged} • Descartados: ${state.framesDroppedBusy} • Repetidas: ${state.offersRepeatedCount}"
+                    } else {
+                        binding.tvCaptureMetrics.visibility = View.GONE
+                    }
+
                     if (state.lastError.isNullOrBlank()) {
                         binding.tvCaptureError.visibility = View.GONE
                     } else {
@@ -186,15 +203,17 @@ class MainActivity : AppCompatActivity() {
                         binding.cardCaptureHistory.visibility = View.GONE
                     } else {
                         binding.cardCaptureHistory.visibility = View.VISIBLE
+                        val timeFmt = SimpleDateFormat("HH:mm:ss", Locale("pt", "BR"))
                         val lines = state.captureHistory.take(5).map { item ->
+                            val hora = timeFmt.format(Date(item.detectedAtMs))
                             val plat = item.offer.platform ?: "App"
                             val fare = item.offer.fareBrl?.let { "R$ ${formatDecimalBr(it)}" } ?: "—"
                             val st = when (item.status) {
-                                com.compensarodar.companion.model.CaptureHistoryStatus.DETECTED -> "Aguardando"
-                                com.compensarodar.companion.model.CaptureHistoryStatus.SENT_TO_PWA -> "Enviada ao PWA"
-                                com.compensarodar.companion.model.CaptureHistoryStatus.IGNORED -> "Ignorada"
+                                CaptureHistoryStatus.DETECTED -> "Aguardando"
+                                CaptureHistoryStatus.SENT_TO_PWA -> "Enviada"
+                                CaptureHistoryStatus.IGNORED -> "Ignorada"
                             }
-                            "• $plat • $fare • $st"
+                            "• [$hora] $plat • $fare • $st"
                         }
                         binding.tvCaptureHistoryList.text = lines.joinToString("\n")
                     }
@@ -209,8 +228,9 @@ class MainActivity : AppCompatActivity() {
                         renderedFingerprint = null
                     } else {
                         binding.cardReviewOffer.visibility = View.VISIBLE
-                        if (renderedFingerprint != offer.fingerprint) {
-                            renderedFingerprint = offer.fingerprint
+                        val key = "${offer.fingerprint}@${offer.capturedAtMs}"
+                        if (renderedFingerprint != key) {
+                            renderedFingerprint = key
                             populateReviewCard(offer)
                         }
                     }
@@ -232,6 +252,14 @@ class MainActivity : AppCompatActivity() {
         binding.etTripKm.setText(offer.tripDistanceKm?.let { formatDecimalBr(it) } ?: "")
         binding.etPickupMin.setText(offer.pickupTimeMin?.toString() ?: "")
         binding.etTripMin.setText(offer.tripTimeMin?.toString() ?: "")
+
+        val hora = SimpleDateFormat("HH:mm:ss", Locale("pt", "BR")).format(Date(offer.capturedAtMs))
+        val confResumo = listOf(
+            "Valor: ${confidenceLabel(offer.fieldConfidence[ReviewField.FARE])}",
+            "Distância: ${confidenceLabel(offer.fieldConfidence[ReviewField.DISTANCE])}",
+            "Tempo: ${confidenceLabel(offer.fieldConfidence[ReviewField.TIME])}"
+        ).joinToString(" • ")
+        binding.tvOfferMeta.text = "Capturada às $hora • Confiança: $confResumo"
 
         val alerts = mutableListOf<String>()
         if (offer.fieldsNeedingReview.isNotEmpty()) {
@@ -262,6 +290,13 @@ class MainActivity : AppCompatActivity() {
             binding.tvAdditionalHints.visibility = View.GONE
             binding.tvAdditionalHints.text = ""
         }
+    }
+
+    private fun confidenceLabel(conf: FieldConfidence?): String = when (conf) {
+        FieldConfidence.HIGH -> "Alta"
+        FieldConfidence.MEDIUM -> "Média"
+        FieldConfidence.LOW -> "Baixa (revisar)"
+        FieldConfidence.MISSING, null -> "Ausente"
     }
 
     private fun confirmAndOpenPwa() {
@@ -310,7 +345,8 @@ class MainActivity : AppCompatActivity() {
             pickupTimeMin = pickupMin,
             tripTimeMin = tripMin,
             pendingFields = pending,
-            hints = currentParsedOffer?.additionalHints.orEmpty()
+            hints = currentParsedOffer?.additionalHints.orEmpty(),
+            capturedAtMs = currentParsedOffer?.capturedAtMs ?: System.currentTimeMillis()
         )
 
         val linkResult = PwaDeepLinkBuilder.buildOfferUrl(confirmed)

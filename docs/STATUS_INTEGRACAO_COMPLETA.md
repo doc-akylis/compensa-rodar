@@ -1,5 +1,7 @@
 # Status da Integração Arquitetural Completa — Compensa Rodar?
 
+> **Nota de Vigência:** Este documento registra o marco histórico da integração arquitetural v3. Para o estado consolidado atual da versão final **v1.0.0** (incluindo auditoria financeira independente, simplificação mobile-first, PWA instalável v6, leitura contínua Android v1.0.0 e Supabase opcional), consulte **[STATUS_FINAL_PRODUTO.md](./STATUS_FINAL_PRODUTO.md)**.
+>
 > **Branch:** `main`
 > **Baseline anterior:** `447afbf2b8fa8352ca12f626e863b8200697cde1` (`feat: finalize pitch-ready dashboard and Android offer capture`)
 > **Aplicação publicada:** https://doc-akylis.github.io/compensa-rodar/
