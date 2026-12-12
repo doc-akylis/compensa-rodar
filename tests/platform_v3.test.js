@@ -222,7 +222,7 @@ describe('Plataforma Integrada v3 — Domínio, Precisão, Segurança e Fluxo Co
     assert.equal(fluxo.saldoGeral, -175);
   });
 
-  it('6. Mapas, privacidade GPS, provedor substituível e Assistente IA com bloqueio sem consentimento e sem PII', async () => {
+  it('6. Mapas, privacidade GPS, provedor substituível de mapas e remoção do Assistente Financeiro (ADR-005)', () => {
     const app = criarAmbienteApp();
     app.AuthProviderLocal.criarPerfil({ nome: 'Motorista Privacidade', email: 'privado@teste.com' });
 
@@ -256,40 +256,24 @@ describe('Plataforma Integrada v3 — Domínio, Precisão, Segurança e Fluxo Co
     const svgMapa = app.obterProvedorMapaAtivo().renderizar(app.carregarLocalizacoes());
     assert.ok(svgMapa.includes('<svg') && svgMapa.includes('circle'));
 
+    const analiseRegiao = app.analisarDesempenhoPorRegiao(app.carregarLocalizacoes());
+    assert.equal(analiseRegiao.regioes.length, 1);
+    assert.equal(analiseRegiao.regioes[0].regiao, 'Centro');
+
     // Troca de provedor de mapa via contrato
     assert.equal(app.registrarProvedorMapa({ id: 'invalido' }).ok, false);
     assert.equal(app.registrarProvedorMapa({ id: 'osm_mock', renderizar: () => '<div>OSM</div>' }).ok, true);
     assert.equal(app.obterProvedorMapaAtivo().renderizar([]), '<div>OSM</div>');
 
-    // Assistente local determinístico funciona offline
-    const respLocal = await app.consultarAssistenteFinanceiro('Qual região dá mais lucro?', {
-      localizacoes: app.carregarLocalizacoes(),
-      corridas: [],
-      usuario: { nome: 'Sigiloso', email: 'privado@teste.com' }
-    });
-    assert.equal(respLocal.ok, true);
-    assert.ok(respLocal.resposta.includes('Centro'));
-
-    // Provedor externo de IA bloqueado sem consentimento e sem vazamento de PII quando autorizado
-    let contextoRecebidoExterno = null;
-    app.registrarProvedorIA({
-      id: 'externo_mock',
-      externo: true,
-      async responder(pergunta, ctx) {
-        contextoRecebidoExterno = ctx;
-        return { ok: true, provedor: 'externo_mock', resposta: `OK:${pergunta}`, detalhes: [] };
-      }
-    });
-
-    const semConsent = await app.consultarAssistenteFinanceiro('Resumo', { usuario: { nome: 'X' }, email: 'a@b.c' }, { consentimentoIAExterna: false });
-    assert.equal(semConsent.ok, false);
-    assert.ok(semConsent.fallback && semConsent.fallback.ok);
-    assert.equal(contextoRecebidoExterno, null);
-
-    const comConsent = await app.consultarAssistenteFinanceiro('Resumo', { usuario: { nome: 'X' }, email: 'a@b.c', corridas: [] }, { consentimentoIAExterna: true });
-    assert.equal(comConsent.ok, true);
-    assert.equal(contextoRecebidoExterno.usuario, undefined);
-    assert.equal(contextoRecebidoExterno.email, undefined);
+    // ADR-005: Assistente Financeiro e campos exclusivos de IA removidos sem afetar Mapas ou configurações
+    assert.equal(app.gerarDiagnosticoFinanceiroLocal, undefined);
+    assert.equal(app.AssistenteDeterministicoLocal, undefined);
+    assert.equal(app.registrarProvedorIA, undefined);
+    assert.equal(app.consultarAssistenteFinanceiro, undefined);
+    assert.equal(app.enviarPerguntaAssistenteUI, undefined);
+    const cfgLimpa = app.carregarConfigPlataformaV3();
+    assert.equal('consentimentoIAExterna' in cfgLimpa, false);
+    assert.equal('provedorIAAtivo' in cfgLimpa, false);
   });
 
   it('7. Adaptadores de plataforma honestos e importação CSV idempotente', () => {

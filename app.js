@@ -91,8 +91,7 @@ function mostrarTela(nomeTela) {
     abastecimento: document.getElementById('tela-abastecimento'),
     metas: document.getElementById('tela-metas'),
     relatorios: document.getElementById('tela-relatorios'),
-    mapas: document.getElementById('tela-mapas'),
-    assistente: document.getElementById('tela-assistente')
+    mapas: document.getElementById('tela-mapas')
   };
 
   const botoesNav = {
@@ -644,7 +643,6 @@ document.addEventListener('DOMContentLoaded', () => {
   bindSubmit('form-lancamento-caixa', typeof salvarFormularioCaixa === 'function' ? salvarFormularioCaixa : null);
   bindSubmit('form-planejamento-metas', typeof salvarFormularioPlanejamentoMetas === 'function' ? salvarFormularioPlanejamentoMetas : null);
   bindSubmit('form-mapa-registro', typeof salvarFormularioMapa === 'function' ? salvarFormularioMapa : null);
-  bindSubmit('form-assistente', typeof enviarPerguntaAssistenteUI === 'function' ? enviarPerguntaAssistenteUI : null);
   bindSubmit('form-sync-config', typeof salvarConfigSyncUI === 'function' ? salvarConfigSyncUI : null);
   bindSubmit('form-supabase-auth', typeof submeterAuthSupabaseUI === 'function' ? submeterAuthSupabaseUI : null);
   bindSubmit('form-supabase-config', typeof salvarConfigSupabaseUI === 'function' ? salvarConfigSupabaseUI : null);

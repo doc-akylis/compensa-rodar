@@ -20,7 +20,7 @@ Ofertas de corrida exibem apenas o valor bruto e distância/tempo aproximados, d
 
 - **Simulador de Ofertas:** informa se a corrida **COMPENSA**, exige **ATENÇÃO** ou **NÃO COMPENSA**, exibindo lucro líquido estimado, ganho por hora e ganho por quilômetro, com taxas configuráveis por plataforma e rateio de custos fixos (*Diário*, *Por KM* ou *Por Hora*).
 - **Resumo Financeiro (Dashboard):** destaca o lucro líquido do período junto de faturamento, despesas, horas trabalhadas, km rodados, médias reais, metas, comparativos históricos e gráficos SVG nativos offline.
-- **Gestão Operacional Completa:** ciclo de vida de corridas (*ofertada*, *aceita*, *recusada*, *concluída*, *cancelada*), abastecimentos com cálculo real entre tanques cheios, multi-veículos, manutenção preventiva com alertas, fluxo de caixa (operacional vs. pessoal), relatórios CSV, análise regional offline e assistente financeiro local.
+- **Gestão Operacional Completa:** ciclo de vida de corridas (*ofertada*, *aceita*, *recusada*, *concluída*, *cancelada*), abastecimentos com cálculo real entre tanques cheios, multi-veículos, manutenção preventiva com alertas, fluxo de caixa (operacional vs. pessoal), relatórios CSV e análise regional offline em mapas.
 - **Precisão Financeira:** cálculos centralizados em centavos inteiros (`HALF_UP`), snapshot histórico no fechamento de cada corrida e separação contábil contra dupla contagem.
 - **Backup e Portabilidade:** exportação e restauração em JSON (`v3`, retrocompatível com `v1`/`v2`) com verificação de integridade e rollback em falha de escrita.
 
@@ -62,7 +62,7 @@ Monólito modular em HTML, CSS e JavaScript puro (sem framework ou CDN em runtim
 
 - **Raiz PWA (`index.html`, `sw.js`, `manifest.json`, `*.js`):** interface principal, cache offline (`compensa-rodar-cache-v6`), simulador, despesas, dashboard e persistência base (`localStorage`).
 - **Camadas em `src/`:**
-  - `src/domain/` — aritmética monetária em centavos, entidades, motor financeiro, combustível, manutenção, caixa, metas, relatórios, mapas e assistente local;
+  - `src/domain/` — aritmética monetária em centavos, entidades, motor financeiro, combustível, manutenção, caixa, metas, relatórios e mapas;
   - `src/application/` — casos de uso transacionais (`platform-service.js`);
   - `src/infrastructure/` — persistência v3, instalação PWA, captura experimental de tela e adaptadores opcionais de nuvem (**Supabase** opcional em `supabase/migrations/` com RLS; `backend/` mantido apenas como legado opcional);
   - `src/presentation/` — integração da camada v3 com o DOM (`platform-ui.js`).

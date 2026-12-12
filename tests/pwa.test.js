@@ -305,7 +305,6 @@ describe('Etapa 5 — PWA, Service Worker e Recursos Offline', () => {
       'src/domain/goals.js',
       'src/domain/reports.js',
       'src/domain/maps.js',
-      'src/domain/assistant.js',
       'src/infrastructure/storage-v3.js',
       'src/infrastructure/supabase-client.js',
       'src/infrastructure/supabase-auth.js',

@@ -269,8 +269,6 @@
           class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Ofertas</button>
         <button type="button" data-modulo-nav="mapas" onclick="mostrarTela('mapas')"
           class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Mapas</button>
-        <button type="button" data-modulo-nav="assistente" onclick="mostrarTela('assistente')"
-          class="chip-plataforma-inativo border px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0">Assistente</button>
       </nav>
 
       <!-- Área principal de conteúdo -->
@@ -2061,43 +2059,6 @@
           </div>
         </section>
 
-        <!-- =================================================================
-           === TELA 11: ASSISTENTE DE INTELIGÊNCIA FINANCEIRA ===
-           ================================================================= -->
-        <section id="tela-assistente" class="hidden space-y-4 animar-entrada"
-          aria-label="Assistente de inteligência financeira">
-          <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 space-y-3">
-            <h2 class="text-sm font-extrabold text-[#0A2623] flex items-center gap-2">
-              <i data-lucide="bot" class="w-4 h-4"></i>
-              Assistente Financeiro (Análise Determinística Local)
-            </h2>
-            <div id="assistente-diagnostico" class="space-y-2"></div>
-
-            <div class="flex flex-wrap gap-1.5 pt-1">
-              <button type="button" onclick="aplicarPerguntaRapidaAssistente('Qual plataforma rende mais?')"
-                class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">Melhor
-                plataforma?</button>
-              <button type="button" onclick="aplicarPerguntaRapidaAssistente('Como estão meus custos e combustível?')"
-                class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">Análise de
-                custos?</button>
-              <button type="button"
-                onclick="aplicarPerguntaRapidaAssistente('Qual meta sugerida e ponto de equilíbrio?')"
-                class="px-2.5 py-1 rounded-xl bg-slate-100 text-[11px] font-semibold text-slate-700">Sugerir
-                metas?</button>
-            </div>
-
-            <form id="form-assistente" class="flex gap-2" novalidate>
-              <label for="AssistentePergunta" class="sr-only">Pergunte sobre seu histórico financeiro</label>
-              <input type="text" id="AssistentePergunta" placeholder="Pergunte sobre lucro, custos, metas..."
-                class="input-tema flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs" />
-              <button type="submit"
-                class="btn-tema px-3.5 py-2 rounded-xl text-xs font-bold shrink-0">Perguntar</button>
-            </form>
-
-            <div id="assistente-resposta-box" class="hidden bg-slate-50 border border-slate-200 rounded-2xl p-3"></div>
-          </div>
-        </section>
-
       </main>
 
       <!-- ===================================================================
@@ -2401,7 +2362,6 @@
   <script src="./src/domain/goals.js"></script>
   <script src="./src/domain/reports.js"></script>
   <script src="./src/domain/maps.js"></script>
-  <script src="./src/domain/assistant.js"></script>
   <!-- SDK oficial @supabase/supabase-js empacotado localmente (100% offline, zero CDN) -->
   <script src="./assets/vendor/supabase.min.js"></script>
   <script src="./src/infrastructure/supabase-client.js"></script>

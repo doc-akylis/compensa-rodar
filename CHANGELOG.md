@@ -7,6 +7,9 @@ As versões do **PWA** e do **Android Companion** seguem versionamento explícit
 
 ## [Não lançado — Manutenção do Repositório]
 
+### Remoções e Decisões Arquiteturais
+- Remoção definitiva do módulo **Assistente Financeiro / IA** (`src/domain/assistant.js`, tela `#tela-assistente`, atalho de navegação, ícone `bot`, campos `consentimentoIAExterna`/`provedorIAAtivo` e testes exclusivos), formalizada em [`docs/adr/ADR-005-remocao-assistente-financeiro.md`](./docs/adr/ADR-005-remocao-assistente-financeiro.md) (substituindo exclusivamente a decisão 2 do `ADR-004`).
+
 ### Organização, Documentação e CI
 - Reorganização da documentação oficial em [`docs/README.md`](./docs/README.md), consolidando [`docs/STATUS_FINAL_PRODUTO.md`](./docs/STATUS_FINAL_PRODUTO.md) como fonte única do estado do produto.
 - Arquivamento de relatórios de etapas anteriores e do guia herdado do template inicial em `docs/archive/`.

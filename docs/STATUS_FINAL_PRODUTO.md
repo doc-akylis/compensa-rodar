@@ -19,12 +19,12 @@
 - **Interface Simplificada Mobile-First (`index.html`, `style.css`, `dashboard.js`, `calculator.js`, `src/presentation/platform-ui.js`):**
   - **Simulador Rápido:** valor, distância, tempo, plataforma, botão explícito **Calcular se compensa**, veredito direto (**COMPENSA**, **ATENÇÃO**, **NÃO COMPENSA**), lucro estimado, ganho/hora, ganho/km e botões imediatos **Recusei / Aceitar Corrida**; detalhes de custos (Raio-X), taxas da plataforma e captura experimental recolhidos em seções expansíveis.
   - **Resumo Financeiro (Dashboard):** lucro líquido em destaque máximo + faturamento, despesas, horas trabalhadas, km rodados, média/hora e média/km; metas, gráficos SVG nativos, comparações e indicadores avançados recolhidos em acordeões limpos.
-  - **Navegação limpa:** 5 abas principais na barra inferior (*Simular*, *Resumo*, *Finanças*, *Veículo*, *Perfil*) + barra compacta com apenas as 6 ferramentas extras (*Abastecimento*, *Metas*, *Relatórios*, *Ofertas*, *Mapas*, *Assistente*), sem duplicação visual.
+  - **Navegação limpa:** 5 abas principais na barra inferior (*Simular*, *Resumo*, *Finanças*, *Veículo*, *Perfil*) + barra compacta com apenas as 5 ferramentas extras (*Abastecimento*, *Metas*, *Relatórios*, *Ofertas*, *Mapas*), sem duplicação visual.
   - **Configurações Avançadas recolhidas:** Supabase Cloud (Opcional), Backend Próprio (Legado) e Auditoria permanecem recolhidos na aba *Perfil* sem poluir o cabeçalho ou bloquear o uso offline.
   - **Guia de Primeiro Uso (5 passos):** onboarding progressivo que permite simular imediatamente sem obrigar configuração prévia de todos os módulos.
 - **PWA Instalável pelo Chrome (`manifest.json`, `sw.js`, `src/infrastructure/pwa-install.js`):**
   - Ícones PNG oficiais gerados a partir de `assets/icon.svg` (`192×192` e `512×512` `any` + `maskable` + `apple-touch-icon.png` `180×180`), capturas de tela reais (`mobile-simulador.png` e `desktop-resumo.png`), `display: "standalone"`, `beforeinstallprompt` com botão **"Instalar aplicativo"**, tratamento de aceite/cancelamento/`appinstalled`, detecção de modo standalone e instruções honestas por navegador.
-  - Service Worker `compensa-rodar-cache-v6`: precache de 41 arquivos essenciais locais (0 CDNs), limpeza segura de caches `v1`–`v5` sem tocar no `localStorage`, fallback offline de navegação e exclusão rigorosa de rotas privadas (`/api/`, `/auth/`, `/rest/v1/`, header `Authorization`, `Cache-Control: no-store`).
+  - Service Worker `compensa-rodar-cache-v6`: precache de 40 arquivos essenciais locais (0 CDNs), limpeza segura de caches `v1`–`v5` sem tocar no `localStorage`, fallback offline de navegação e exclusão rigorosa de rotas privadas (`/api/`, `/auth/`, `/rest/v1/`, header `Authorization`, `Cache-Control: no-store`).
 - **Captura Experimental no Navegador (`src/infrastructure/screen-share-capture.js`):**
   - Compartilhamento oficial sob ação explícita (`getDisplayMedia`) com indicador visual, parada imediata, detecção de mudança de frame em grade 16×16, suporte opcional a `TextDetector` quando disponível e parser local de texto de oferta.
 - **Android Companion v1.0.0 (`android-companion/`):**
@@ -39,7 +39,7 @@
 
 | Camada | Comando / Ferramenta | Resultado Real |
 |---|---|---|
-| Sintaxe JavaScript | `node --check` (44 arquivos `.js`) | **44/44 aprovados** |
+| Sintaxe JavaScript | `node --check` (42 arquivos `.js`, excl. vendor) | **42/42 aprovados** |
 | Suíte Automatizada Node | `node --test tests/*.test.js` (10 suítes) | **79/79 aprovados (0 falhas)** |
 | Auditoria Financeira Independente | `tests/financial_audit.test.js` (referência `BigInt` pura) | **7/7 aprovados** |
 | Backend Próprio + SyncClient | `tests/backend_sync.test.js` (HTTP real + concorrência + rate limit) | **3/3 aprovados** |
@@ -78,6 +78,7 @@ Validados diretamente em `https://doc-akylis.github.io/compensa-rodar/` após o 
 
 ## 6. Descontinuado e Legado Fora do Fluxo Principal
 
+- **Assistente Financeiro / IA (`src/domain/assistant.js`):** removido definitivamente do produto conforme [`ADR-005`](./adr/ADR-005-remocao-assistente-financeiro.md) (substituindo a decisão 2 do `ADR-004`), reduzindo complexidade e mantendo o foco direto nos indicadores do Dashboard, Relatórios, Metas e Mapas.
 - **Template pedagógico original (`GUIA_ALUNO_DEPLOY_INPI.md` / modelo genérico IFAP):** descontinuado e arquivado em [`docs/archive/GUIA_ALUNO_TEMPLATE_IFAP.md`](./archive/GUIA_ALUNO_TEMPLATE_IFAP.md).
 - **Senhas locais em texto puro (`auth.js` v1):** descontinuadas e removidas automaticamente por migração; perfis locais operam sem senha local falsa.
 - **Backend próprio Node.js (`backend/`):** reclassificado como **legado/opcional de transição**, preservado e endurecido com testes de regressão ([`backend/README.md`](../backend/README.md)), mas fora do fluxo padrão do PWA e atrás da camada opcional Supabase.
@@ -88,7 +89,7 @@ Validados diretamente em `https://doc-akylis.github.io/compensa-rodar/` após o 
 
 - **Definição formal de licença de software (`LICENSE`):** aguarda decisão expressa do responsável pelo projeto ([`docs/legal/REGISTRO_INPI.md`](./legal/REGISTRO_INPI.md)).
 - **APK assinado de release e eventual preparação para Google Play:** depende de validação em dispositivos físicos, revisão de política de `MediaProjection` e definição de assinatura de produção.
-- **Ativação opcional de provedores externos (Supabase Cloud real, provedor de mapas externo ou provedor de IA externo):** arquitetura de adaptadores pronta, mas sem provisionamento nem credenciais ativas nesta versão.
+- **Ativação opcional de provedores externos (Supabase Cloud real ou provedor de mapas externo):** arquitetura de adaptadores pronta, mas sem provisionamento nem credenciais ativas nesta versão.
 
 ---
 

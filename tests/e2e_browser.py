@@ -428,7 +428,10 @@ def run_e2e():
                 "Importação via deep link não pode salvar corrida concluída automaticamente"
             )
 
-            # 10. Fluxo integrado da Plataforma v3 na UI (Abastecimento, Manutenção, Caixa, Metas, Relatórios, Mapas, Assistente, Integrações)
+            # 10. Fluxo integrado da Plataforma v3 na UI (Abastecimento, Manutenção, Caixa, Metas, Relatórios, Mapas, Integrações)
+            assert page.locator('[data-modulo-nav="assistente"], #tela-assistente, #form-assistente').count() == 0, (
+                "Elementos do Assistente Financeiro removido não devem existir no DOM (ADR-005)"
+            )
             page.click('[data-modulo-nav="abastecimento"]')
             assert page.locator("#tela-abastecimento").is_visible()
             page.fill("#FuelPosto", "Posto Ipiranga")
@@ -458,7 +461,6 @@ def run_e2e():
                 ('[data-modulo-nav="metas"]', "#tela-metas"),
                 ('[data-modulo-nav="relatorios"]', "#tela-relatorios"),
                 ('[data-modulo-nav="mapas"]', "#tela-mapas"),
-                ('[data-modulo-nav="assistente"]', "#tela-assistente"),
             ]:
                 page.click(nav_sel)
                 assert page.locator(tela_id).is_visible(), f"Tela {tela_id} não ficou visível"
@@ -477,7 +479,7 @@ def run_e2e():
                 assert rel_csv.startswith("\ufeff")
                 assert "Combustível Abastecido" in rel_csv and "Manutenção Registrada" in rel_csv
 
-            # Registra localização manual e consulta Assistente local offline
+            # Registra localização manual e valida análise regional em Mapas
             page.click('[data-modulo-nav="mapas"]')
             page.fill("#MapaOrigem", "Centro")
             page.fill("#MapaDestino", "Aeroporto")
@@ -485,11 +487,6 @@ def run_e2e():
             page.fill("#MapaLucro", "30,00")
             page.click('#form-mapa-registro button[type="submit"]')
             assert "Centro" in page.locator("#mapa-regioes-lista").inner_text()
-
-            page.click('[data-modulo-nav="assistente"]')
-            page.fill("#AssistentePergunta", "Qual região dá mais lucro?")
-            page.click('#form-assistente button[type="submit"]')
-            assert "Centro" in page.locator("#assistente-resposta-box").inner_text()
 
             page.click("#nav-perfil")
             assert page.locator("#pwa-install-badge").is_visible()
@@ -521,7 +518,7 @@ def run_e2e():
             assert len(page_errors) == 0, f"Exceções não tratadas na página: {page_errors}"
 
             browser.close()
-            print("E2E_BROWSER_OK: todos os fluxos v1-v3 simplificados desktop/mobile, modais, abastecimento, manutenção, caixa, mapas, assistente, CSV, backup v3, deep link Android, captura experimental PWA e PWA offline v6 aprovados (0 erros de console).")
+            print("E2E_BROWSER_OK: todos os fluxos v1-v3 simplificados desktop/mobile, modais, abastecimento, manutenção, caixa, mapas, CSV, backup v3, deep link Android, captura experimental PWA e PWA offline v6 aprovados (0 erros de console).")
     finally:
         httpd.shutdown()
 

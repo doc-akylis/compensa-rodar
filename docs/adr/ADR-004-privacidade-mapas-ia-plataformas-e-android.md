@@ -1,6 +1,6 @@
 # ADR-004: Privacidade em Mapas/IA, Transparência de Plataformas e Android Companion
 
-- **Status:** Aceito e implementado
+- **Status:** Parcialmente supersedido pelo [ADR-005](./ADR-005-remocao-assistente-financeiro.md) — **somente a decisão 2 (Assistente Financeiro / IA)** foi supersedida e removida; as decisões **1 (Mapas)**, **3 (Integrações de Plataformas)** e **4 (Android Companion)** permanecem aceitas e vigentes.
 - **Data:** 2026-12-04
 - **Contexto:** Funcionalidades de localização, inteligência artificial, integração com Uber/99/InDrive e captura de ofertas no Android envolvem restrições legais, técnicas e de privacidade.
 - **Decisão:**
