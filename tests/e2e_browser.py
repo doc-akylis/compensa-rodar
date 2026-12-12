@@ -35,6 +35,20 @@ def norm(txt):
     return txt.replace("\xa0", " ").strip()
 
 
+def launch_browser(p):
+    """Abre Chrome local quando disponível e faz fallback limpo para Chromium do Playwright (CI)."""
+    forced_channel = os.environ.get("PLAYWRIGHT_CHANNEL")
+    if forced_channel is not None:
+        channel = forced_channel.strip().lower()
+        if channel in ("", "chromium", "bundled"):
+            return p.chromium.launch(headless=True)
+        return p.chromium.launch(headless=True, channel=forced_channel.strip())
+    try:
+        return p.chromium.launch(headless=True, channel="chrome")
+    except Exception:
+        return p.chromium.launch(headless=True)
+
+
 def run_e2e():
     httpd, port = start_server()
     base_url = f"http://127.0.0.1:{port}/index.html"
@@ -43,7 +57,7 @@ def run_e2e():
 
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True, channel="chrome")
+            browser = launch_browser(p)
             context = browser.new_context(
                 viewport={"width": 390, "height": 844},
                 accept_downloads=True,

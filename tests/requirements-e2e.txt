@@ -1,0 +1,2 @@
+# Dependências fixadas para a suíte E2E (tests/e2e_browser.py)
+playwright==1.65.2
