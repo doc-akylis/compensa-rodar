@@ -1,0 +1,203 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  javascript-and-docs:
+    name: JavaScript, PWA e Documentação
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verificar sintaxe de todos os arquivos JavaScript
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const { execFileSync } = require('child_process');
+          const files = [];
+          (function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (['.git', 'node_modules', 'android-companion', 'vendor'].includes(entry.name)) continue;
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (entry.name.endsWith('.js')) files.push(full);
+            }
+          })('.');
+          for (const f of files.sort()) {
+            execFileSync(process.execPath, ['--check', f], { stdio: 'inherit' });
+          }
+          console.log('Sintaxe JS validada em ' + files.length + ' arquivos.');
+          EOF
+
+      - name: Executar todas as suítes automatizadas Node
+        run: node --test tests/*.test.js
+
+      - name: Verificar links Markdown, precache SW, manifesto e higiene de segredos
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const { execFileSync } = require('child_process');
+
+          const errors = [];
+
+          // 1. Links internos e imagens em arquivos Markdown
+          const mdFiles = [];
+          (function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              if (['.git', 'node_modules', 'build', '.gradle'].includes(entry.name)) continue;
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (entry.name.endsWith('.md')) mdFiles.push(full);
+            }
+          })('.');
+
+          for (const md of mdFiles) {
+            const content = fs.readFileSync(md, 'utf8');
+            for (const match of content.matchAll(/!?\[[^\]]*\]\(([^)]+)\)/g)) {
+              const raw = match[1].trim().split('#')[0].split('?')[0];
+              if (!raw || /^(https?:|mailto:|tel:|data:)/i.test(raw)) continue;
+              const resolved = path.resolve(path.dirname(md), decodeURIComponent(raw));
+              if (!fs.existsSync(resolved)) {
+                errors.push('Link quebrado em ' + md + ': ' + match[1]);
+              }
+            }
+          }
+
+          // 2. Recursos referenciados por manifest.json e sw.js
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          for (const item of [...(manifest.icons || []), ...(manifest.screenshots || [])]) {
+            const target = path.resolve('.', item.src);
+            if (!fs.existsSync(target)) errors.push('Recurso ausente no manifest.json: ' + item.src);
+          }
+          const sw = fs.readFileSync('sw.js', 'utf8');
+          const swBlock = sw.match(/ARQUIVOS_ESSENCIAIS\s*=\s*\[([\s\S]*?)\]/);
+          if (!swBlock) {
+            errors.push('ARQUIVOS_ESSENCIAIS não encontrado em sw.js');
+          } else {
+            for (const m of swBlock[1].matchAll(/'([^']+)'/g)) {
+              if (m[1] === './') continue;
+              const target = path.resolve('.', m[1]);
+              if (!fs.existsSync(target)) errors.push('Recurso ausente no precache sw.js: ' + m[1]);
+            }
+          }
+
+          // 3. Higiene de arquivos rastreados e segredos
+          const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
+          for (const f of tracked) {
+            if (/(^|\/)\.env($|\.)/.test(f) && f !== '.env.example') {
+              errors.push('Arquivo .env rastreado no Git: ' + f);
+            }
+            if (/\.(apk|aab|keystore|jks)$/i.test(f)) {
+              errors.push('Binário/chave indevido rastreado no Git: ' + f);
+            }
+            if (/^backend\/data\//.test(f)) {
+              errors.push('Dados locais do backend rastreados no Git: ' + f);
+            }
+            if (f.startsWith('tests/') || f.startsWith('docs/') || f === '.env.example' || f === 'assets/vendor/supabase.min.js') continue;
+            if (/\.(js|html|css|json|kt|kts|xml|sql|yml|yaml)$/.test(f)) {
+              const txt = fs.readFileSync(f, 'utf8');
+              if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(txt) || /eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(txt)) {
+                errors.push('Possível segredo/JWT literal detectado em: ' + f);
+              }
+            }
+          }
+
+          if (errors.length) {
+            console.error(errors.join('\n'));
+            process.exit(1);
+          }
+          console.log('Verificação OK: ' + mdFiles.length + ' arquivos Markdown, manifest.json, sw.js e ' + tracked.length + ' arquivos rastreados.');
+          EOF
+
+  e2e-browser:
+    name: E2E Navegador (Playwright Chromium)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: 'tests/requirements-e2e.txt'
+
+      - name: Instalar dependências E2E
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r tests/requirements-e2e.txt
+
+      - name: Instalar Chromium do Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Executar suíte E2E completa
+        env:
+          PLAYWRIGHT_CHANNEL: chromium
+        run: python -B tests/e2e_browser.py
+
+  android-companion:
+    name: Android Companion (JUnit + APK Debug)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Garantir permissão executável no Gradle Wrapper
+        run: chmod +x android-companion/gradlew
+
+      - name: Executar testes unitários JVM (testDebugUnitTest)
+        working-directory: android-companion
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Compilar APK debug (assembleDebug)
+        working-directory: android-companion
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Auditar manifesto mesclado (zero INTERNET e zero AccessibilityService)
+        run: |
+          MANIFEST=$(find android-companion/app/build/intermediates/merged_manifests/debug -name AndroidManifest.xml | head -n 1)
+          test -n "$MANIFEST"
+          echo "Auditando manifesto mesclado: $MANIFEST"
+          if grep -E "android\.permission\.INTERNET|android\.permission\.ACCESS_NETWORK_STATE|BIND_ACCESSIBILITY_SERVICE" "$MANIFEST"; then
+            echo "ERRO: Permissão proibida encontrada no manifesto mesclado!"
+            exit 1
+          fi
+          echo "Manifesto mesclado aprovado (zero INTERNET, ACCESS_NETWORK_STATE e AccessibilityService)."
+
+      - name: Publicar APK debug como artefato da CI
+        uses: actions/upload-artifact@v4
+        with:
+          name: compensa-rodar-companion-debug-apk
+          path: android-companion/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error

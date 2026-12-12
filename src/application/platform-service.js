@@ -14,7 +14,7 @@
 
   /**
    * Fachada controlada de leitura do estado completo do usuário ativo.
-   * Alimenta Dashboard, Relatórios, Metas, Mapas e Assistente com isolamento estrito.
+   * Alimenta Dashboard, Relatórios, Metas e Mapas com isolamento estrito.
    */
   function obterContextoCompletoUsuario(userIdOverride) {
     const userId = exigirUsuarioAtivo(userIdOverride);

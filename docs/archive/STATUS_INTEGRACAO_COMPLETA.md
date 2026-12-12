@@ -1,6 +1,6 @@
 # Status da Integração Arquitetural Completa — Compensa Rodar?
 
-> **Nota de Vigência:** Este documento registra o marco histórico da integração arquitetural v3. Para o estado consolidado atual da versão final **v1.0.0** (incluindo auditoria financeira independente, simplificação mobile-first, PWA instalável v6, leitura contínua Android v1.0.0 e Supabase opcional), consulte **[STATUS_FINAL_PRODUTO.md](./STATUS_FINAL_PRODUTO.md)**.
+> **Documento histórico (arquivado):** registro preservado do marco da integração arquitetural v3. Para o estado consolidado oficial da versão atual (**v1.0.0**), consulte **[STATUS_FINAL_PRODUTO.md](../STATUS_FINAL_PRODUTO.md)**.
 >
 > **Branch:** `main`
 > **Baseline anterior:** `447afbf2b8fa8352ca12f626e863b8200697cde1` (`feat: finalize pitch-ready dashboard and Android offer capture`)
@@ -16,7 +16,7 @@ A plataforma foi evoluída de forma incremental sobre a baseline validada das Et
 - **Infrastructure Layer (`src/infrastructure/` e `backend/`):** `storage-v3.js`, `platform-adapters.js`, `sync-client.js`, `backend/store.js`, `backend/server.js`.
 - **Application Layer (`src/application/`):** `platform-service.js` (casos de uso transacionais atômicos).
 - **Presentation Layer (`src/presentation/` e raiz PWA):** `platform-ui.js`, `index.html`, `app.js`, `calculator.js`, `dashboard.js`, `auth.js`, `storage.js`, `assets/icons.js`, `assets/tailwind.css`, `sw.js` (`compensa-rodar-cache-v4`).
-- **ADRs documentados:** [ADR-001](./adr/ADR-001-arquitetura-modular-monolitica-pwa.md), [ADR-002](./adr/ADR-002-precisao-monetaria-e-fonte-unica-contabil.md), [ADR-003](./adr/ADR-003-persistencia-v3-migracoes-e-sync-opcional.md), [ADR-004](./adr/ADR-004-privacidade-mapas-ia-plataformas-e-android.md).
+- **ADRs documentados:** [ADR-001](../adr/ADR-001-arquitetura-modular-monolitica-pwa.md), [ADR-002](../adr/ADR-002-precisao-monetaria-e-fonte-unica-contabil.md), [ADR-003](../adr/ADR-003-persistencia-v3-migracoes-e-sync-opcional.md), [ADR-004](../adr/ADR-004-privacidade-mapas-ia-plataformas-e-android.md).
 
 ---
 

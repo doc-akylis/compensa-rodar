@@ -1,5 +1,7 @@
 # Etapa 3 — Captura Inteligente de Ofertas no Android (MVP para Pitch)
 
+> **Documento histórico (arquivado):** registro preservado do MVP inicial da Etapa 3. Para a documentação operacional atual do Android Companion (**v1.0.0**), consulte [`android-companion/README.md`](../../android-companion/README.md) e [`docs/STATUS_FINAL_PRODUTO.md`](../STATUS_FINAL_PRODUTO.md).
+
 Este documento descreve a arquitetura técnica, os contratos de parser/deep link, as garantias de privacidade, a análise de políticas do Google Play e o roteiro de demonstração do MVP Android + PWA do **Compensa Rodar?**.
 
 ---

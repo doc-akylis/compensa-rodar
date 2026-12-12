@@ -272,7 +272,6 @@
         estimated_monthly_km: Math.max(1, Number(cfgRateio.kmMensalEstimado) || 5000),
         estimated_monthly_hours: Math.max(1, Number(cfgRateio.horasMensaisEstimadas) || 200),
         geolocation_consent: Boolean(cfgV3.consentimentoGeolocalizacao),
-        external_ai_consent: Boolean(cfgV3.consentimentoIAExterna),
         onboarding_completed: Boolean(cfgV3.onboardingConcluido),
         last_local_backup_at: prefs.ultimoBackupISO || null,
         schema_version: 3

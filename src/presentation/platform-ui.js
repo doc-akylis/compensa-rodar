@@ -58,7 +58,6 @@ function renderizarPlataformaV3() {
   renderizarMetasPlanejamentoUI(ctx);
   renderizarRelatoriosUI(ctx);
   renderizarMapasUI(ctx);
-  renderizarAssistenteUI(ctx);
   renderizarIntegracoesESyncUI(ctx);
   renderizarEstadoSupabaseUI();
   renderizarEstadoInstalacaoPWAUI();
@@ -1064,63 +1063,6 @@ function salvarFormularioMapa(evento) {
 }
 
 /* ==========================================================================
-   ASSISTENTE DE INTELIGÊNCIA FINANCEIRA (TELA ASSISTENTE)
-   ========================================================================== */
-
-function renderizarAssistenteUI(ctx) {
-  const diagEl = document.getElementById('assistente-diagnostico');
-  if (!diagEl || typeof gerarDiagnosticoFinanceiroLocal !== 'function') return;
-
-  const diag = gerarDiagnosticoFinanceiroLocal(ctx);
-  const blocoLista = (titulo, itens, cor) =>
-    itens.length > 0
-      ? `<div class="rounded-2xl p-3 border ${cor}"><strong class="block text-xs font-bold mb-1">${escUI(titulo)}</strong><ul class="space-y-1 text-[11px]">${itens.map((x) => `<li>• ${escUI(x)}</li>`).join('')}</ul></div>`
-      : '';
-
-  diagEl.innerHTML = `
-    <div class="bg-[#0A2623] text-white rounded-2xl p-3.5 text-xs leading-relaxed">
-      <span class="block text-[10px] font-bold text-[#3CE393] uppercase mb-1">Resumo do Analista Local (100% Offline)</span>
-      ${escUI(diag.resumoExecutivo)}
-    </div>
-    ${blocoLista('Alertas de Custo e Manutenção', diag.alertasCusto, 'bg-rose-50 border-rose-200 text-rose-900')}
-    ${blocoLista('Padrões Identificados nos Seus Dados', [...diag.insights, ...diag.padroes], 'bg-emerald-50 border-emerald-200 text-emerald-950')}
-    ${blocoLista('Sugestões de Metas (Estimativas)', diag.sugestoesMetas, 'bg-amber-50 border-amber-200 text-amber-950')}
-  `;
-}
-
-async function enviarPerguntaAssistenteUI(evento) {
-  if (evento && typeof evento.preventDefault === 'function') evento.preventDefault();
-  const input = document.getElementById('AssistentePergunta');
-  const respostaBox = document.getElementById('assistente-resposta-box');
-  if (!input || !respostaBox) return;
-
-  const ctx = obterContextoCompletoUsuario();
-  if (!ctx.ok) return;
-
-  const res = await consultarAssistenteFinanceiro(input.value, ctx, {
-    consentimentoIAExterna: Boolean(ctx.configPlataformaV3 && ctx.configPlataformaV3.consentimentoIAExterna)
-  });
-
-  const payload = res.ok ? res : res.fallback || { resposta: res.erro, detalhes: [] };
-  respostaBox.classList.remove('hidden');
-  respostaBox.innerHTML = `
-    <strong class="block text-xs font-bold text-[#0A2623] mb-1">Resposta (${escUI(payload.provedor || 'local')})</strong>
-    <p class="text-xs text-slate-800 leading-snug">${escUI(payload.resposta)}</p>
-    ${
-      payload.detalhes && payload.detalhes.length > 0
-        ? `<ul class="mt-2 space-y-0.5 text-[11px] text-slate-600">${payload.detalhes.map((d) => `<li>• ${escUI(d)}</li>`).join('')}</ul>`
-        : ''
-    }
-  `;
-}
-
-function aplicarPerguntaRapidaAssistente(texto) {
-  const input = document.getElementById('AssistentePergunta');
-  if (input) input.value = texto;
-  enviarPerguntaAssistenteUI();
-}
-
-/* ==========================================================================
    INTEGRAÇÕES DE PLATAFORMAS, SYNC OPCIONAL E AUDITORIA (TELA CONFIGURAÇÕES/PERFIL)
    ========================================================================== */
 
@@ -1504,8 +1446,6 @@ if (typeof module !== 'undefined' && module.exports) {
     alternarConsentimentoGPSUI,
     preencherGPSAtualNoMapaUI,
     salvarFormularioMapa,
-    enviarPerguntaAssistenteUI,
-    aplicarPerguntaRapidaAssistente,
     salvarConfigSyncUI,
     renderizarEstadoSupabaseUI,
     salvarConfigSupabaseUI,

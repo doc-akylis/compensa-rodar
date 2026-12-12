@@ -27,9 +27,7 @@
     versaoSchema: VERSAO_SCHEMA_V3,
     onboardingConcluido: false,
     consentimentoGeolocalizacao: false,
-    consentimentoIAExterna: false,
     provedorMapaAtivo: 'offline_svg',
-    provedorIAAtivo: 'local_deterministico',
     syncEndpointUrl: '',
     syncHabilitado: false,
     ultimoSyncISO: null,
@@ -359,13 +357,16 @@
 
   function carregarConfigPlataformaV3(userIdOverride) {
     const salvo = lerV3(CHAVES_V3.CONFIG_PLATAFORMA_V3, null, userIdOverride);
-    return {
+    const cfg = {
       ...CONFIG_PLATAFORMA_V3_PADRAO,
       ...(salvo && typeof salvo === 'object' ? salvo : {}),
       mutacoesProcessadas: Array.isArray(salvo && salvo.mutacoesProcessadas)
         ? salvo.mutacoesProcessadas.slice(-300)
         : []
     };
+    delete cfg.consentimentoIAExterna;
+    delete cfg.provedorIAAtivo;
+    return cfg;
   }
 
   function salvarConfigPlataformaV3(cfg, userIdOverride) {
@@ -375,6 +376,8 @@
       ...(cfg && typeof cfg === 'object' ? cfg : {}),
       versaoSchema: VERSAO_SCHEMA_V3
     };
+    delete merged.consentimentoIAExterna;
+    delete merged.provedorIAAtivo;
     if (Array.isArray(merged.mutacoesProcessadas)) {
       merged.mutacoesProcessadas = merged.mutacoesProcessadas.slice(-300);
     }

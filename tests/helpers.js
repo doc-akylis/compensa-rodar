@@ -133,7 +133,6 @@ function criarAmbienteApp(storagePersonalizado) {
     'src/domain/goals.js',
     'src/domain/reports.js',
     'src/domain/maps.js',
-    'src/domain/assistant.js',
     'src/infrastructure/supabase-client.js',
     'src/infrastructure/supabase-auth.js',
     'src/infrastructure/offline-sync.js',

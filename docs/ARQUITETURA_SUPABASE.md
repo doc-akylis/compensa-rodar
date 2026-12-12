@@ -1,6 +1,6 @@
 # Arquitetura de Integração Supabase — Compensa Rodar?
 
-> **Status:** Implementação arquitetural completa no cliente + migrações SQL versionadas + políticas RLS + testes automatizados locais. **Validação em instância Supabase remota pendente de configuração de `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` pelo titular do projeto.**
+> **Status:** Modo padrão do produto é **100% local offline** (`localStorage` + Backup JSON v3). A camada **Supabase** é opcional e está implementada no cliente com migrações SQL versionadas, políticas RLS e testes automatizados locais. **Validação em instância Supabase remota pendente de configuração de `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` pelo titular do projeto.** O servidor em `backend/` é mantido apenas como legado/transição opcional ([`backend/README.md`](../backend/README.md)).
 
 ---
 
@@ -32,7 +32,7 @@ Infrastructure Layer
 
 Para preservar o requisito inviolável de funcionamento 100% offline no GitHub Pages sem dependência de CDNs:
 
-- O bundle UMD oficial do pacote `@supabase/supabase-js@2.120.0` foi empacotado localmente em [`assets/vendor/supabase.min.js`](../assets/vendor/supabase.min.js) (`222.811 bytes`) e registrado no precache do Service Worker `compensa-rodar-cache-v5` ([`sw.js`](../sw.js)).
+- O bundle UMD oficial do pacote `@supabase/supabase-js@2.120.0` foi empacotado localmente em [`assets/vendor/supabase.min.js`](../assets/vendor/supabase.min.js) (`222.811 bytes`) e registrado no precache do Service Worker `compensa-rodar-cache-v6` ([`sw.js`](../sw.js)).
 - Sem `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, o módulo `supabase-client.js` mantém o modo nuvem **explicitamente desabilitado**, operando integralmente em `Local/offline` sem erros de rede nem exibição de dados fictícios.
 
 ---
